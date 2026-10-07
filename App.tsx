@@ -30,6 +30,8 @@ import Storage from './src/screens/Storage';
 import Onboarding from './src/screens/Onboarding';
 import DeviceCheck from './src/screens/DeviceCheck';
 import CacheCleaner from './src/screens/CacheCleaner';
+import AiAnalyst from './src/screens/AiAnalyst';
+import AskTessiv from './src/screens/AskTessiv';
 const Tabs = createBottomTabNavigator();
 const Stack = createNativeStackNavigator<Routes>();
 function TabScreens() {
@@ -173,6 +175,16 @@ function Application() {
             name="CacheCleaner"
             component={CacheCleaner}
             options={{ title: 'Clean cache' }}
+          />
+          <Stack.Screen
+            name="AiAnalyst"
+            component={AiAnalyst}
+            options={{ title: 'AI Security Analyst' }}
+          />
+          <Stack.Screen
+            name="AskTessiv"
+            component={AskTessiv}
+            options={{ title: 'Ask Tessiv' }}
           />
           <Stack.Screen
             name="Licenses"

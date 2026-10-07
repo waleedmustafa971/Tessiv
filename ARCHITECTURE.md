@@ -32,3 +32,21 @@ Schema entities map to `installed_application`, `application_permission`, `secur
 Events cap at 5,000 retained rows / 500 returned per snapshot; connections cap at 10,000; traffic samples cap at 20,000. Time retention is 1/7/30/90 days, pruned during reads/writes. Application records hold the latest visible scan. Declared permission data can be larger on devices with many packages; paging is a future optimization to measure on-device.
 
 The DNS monitor is deliberately DNS-only. Connection-level monitoring and IP enforcement still require a pinned, licensed maintained forwarding library, a protected local transport, IPv4/IPv6 TCP/UDP/DNS lifecycle tests, bounded native aggregation, actual IP enforcement and network change/revocation recovery. Research candidates include [HEV SOCKS5 tunnel](https://github.com/heiher/hev-socks5-tunnel) (MIT), but it is not bundled. Its SOCKS transport needs a protected, local forwarding implementation; an external proxy would violate this project's requirements. Background work uses framework JobScheduler rather than WorkManager, so no new dependency was added.
+
+## AI Security Analyst (`ai/`)
+
+- `AiCore.kt` (pure, JVM-tested):
+  - the model catalog, the device capability check (arm64, at least 4 GB RAM, free memory before loading, storage before downloading) and the single availability state for the UI;
+  - `Sanitizer`: redacts secrets, tokens, emails, URLs, IP addresses, phone numbers and hashes, and flattens attacker-controlled app names;
+  - `FindingFacts`: an allowlist mapping from app records to risk level, signal codes and Tessiv's own explanations;
+  - `EventDigest`: counts plus a few notable lines, so raw history is never sent.
+- `Prompts.kt` (pure): the system prompt, plus rules that mark data inside `<tessiv_data>` as untrusted and Tessiv's risk levels as authoritative. Per-task instructions; a 5,200-character budget that shrinks the largest arrays first and marks `truncated`. A keyword/IDF retriever over `assets/security-knowledge.json` (24 entries).
+- `ModelFiles.kt` (pure): verified finish (size, minimum size, SHA-256), atomic replacement, import and delete. `ModelDownloader` resumes with HTTP Range, requires HTTPS, and follows redirects manually so the token is sent only to the original host.
+- `SecurityContext.kt`: assembles the facts for each task natively from SQLite. JavaScript sends only a task name and identifiers. Hostnames, certificates, file paths and raw network events are excluded; network data is counts and per-app daily megabytes only.
+- `AiService.kt`:
+  - LiteRT-LM `Engine` on the CPU backend, with 2,048 max tokens and 360 output tokens, on one dedicated thread.
+  - Lazy loading, idle unload (1, 5, 15 or 30 minutes), unloading on `onTrimMemory`, and a fresh `Conversation` per request so context stays bounded.
+  - Answers stream through `MessageCallback`, and `cancelProcess()` cancels them. Events reach JavaScript as the `TessivAi` device event: context, status, token, error and done.
+  - `ModelDownloadService` is a `dataSync` foreground service with a progress notification; the token is passed in memory only.
+- JavaScript: `useAiStatus` and `useAiAnswer` (`src/state/useAi.ts`), the `AiAnswer` panel (which shows exactly what was shared with the model), and the AiAnalyst and AskTessiv screens, with entry points on App details, Home, Activity and Settings.
+- Runtime choice: LiteRT-LM is used, not a fallback. 0.16.1 ships Kotlin 2.3 class metadata, so the app module compiles with `-Xskip-metadata-version-check`. Version 0.8.0 is the only release this Kotlin 2.1 toolchain reads natively, and it is older than the model format. Upgrading the project's Kotlin would remove the flag.

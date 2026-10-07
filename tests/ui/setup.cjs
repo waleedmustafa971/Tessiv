@@ -88,6 +88,15 @@ jest.mock('../../specs/NativeSecurity', () => ({
       }),
     ),
     clearAppCache: jest.fn(async () => JSON.stringify({ result: 'needs_permission' })),
+    aiStatus: jest.fn(async () => JSON.stringify(global.__aiStatus)),
+    aiDownload: jest.fn(async () => JSON.stringify({ result: 'started' })),
+    aiCancelDownload: jest.fn(async () => {}),
+    aiImport: jest.fn(async () => JSON.stringify({ result: 'cancelled' })),
+    aiLoad: jest.fn(async () => {}),
+    aiUnload: jest.fn(async () => {}),
+    aiDelete: jest.fn(async () => {}),
+    aiGenerate: jest.fn(async () => {}),
+    aiCancel: jest.fn(async () => {}),
     autoClean: jest.fn(async () => JSON.stringify({ result: 'needs_accessibility' })),
     autoCleanStatus: jest.fn(async () => JSON.stringify({ enabled: false, running: false, last: null })),
     stopAutoClean: jest.fn(async () => {}),
@@ -100,3 +109,15 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect) => require('react').useEffect(effect, [effect]),
 }));
 global.IS_REACT_ACT_ENVIRONMENT = true;
+// Default AI fixture: turned off, as on a fresh install.
+global.__aiStatusBase = {
+  enabled: false,
+  availability: { state: 'disabled', available: false, message: 'AI Security Analyst is off. Tessiv works normally without it.' },
+  capability: { supported: true, reasons: [] },
+  model: { id: 'gemma3-1b-it-int4', name: 'Gemma 3 1B Instruct', version: 'int4', license: 'Gemma Terms of Use', repository: 'https://huggingface.co/litert-community/Gemma3-1B-IT', installed: false, bytes: 0, expectedBytes: 584417280, sha256: null, installedAt: null, source: null },
+  storageBytes: 0,
+  engine: { state: 'unloaded', loadMillis: 0, error: null, deviceRamTotal: 8e9, deviceRamAvailable: 3e9 },
+  download: { active: false, downloaded: 0, total: 584417280, error: null },
+  idleMinutes: 5,
+};
+global.__aiStatus = global.__aiStatusBase;

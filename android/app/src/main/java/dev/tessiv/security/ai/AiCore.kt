@@ -1,0 +1,175 @@
+package dev.tessiv.security.ai
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** The downloadable model. Gated by Google's Gemma terms on Hugging Face, so downloads need the user's own token. */
+data class ModelSpec(
+    val id: String, val name: String, val version: String, val fileName: String,
+    val expectedBytes: Long, val url: String, val repository: String, val license: String,
+)
+
+object ModelCatalog {
+    val gemma3_1b = ModelSpec(
+        id = "gemma3-1b-it-int4",
+        name = "Gemma 3 1B Instruct",
+        version = "int4 · LiteRT-LM (litert-community/Gemma3-1B-IT)",
+        fileName = "gemma3-1b-it-int4.litertlm",
+        // Size published by the Hugging Face API on 2026-10-07; the hash is gated, so it is recorded on first install.
+        expectedBytes = 584_417_280L,
+        url = "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm",
+        repository = "https://huggingface.co/litert-community/Gemma3-1B-IT",
+        license = "Gemma Terms of Use",
+    )
+    val default = gemma3_1b
+}
+
+/** Whether this device can reasonably run the model. Decided before any load so a weak device gets a message, not a crash. */
+data class Capability(val supported: Boolean, val reasons: List<String>)
+
+object AiCapability {
+    const val MIN_TOTAL_RAM = 4L * 1024 * 1024 * 1024
+    const val MIN_FREE_RAM_TO_LOAD = 1_200L * 1024 * 1024
+    const val STORAGE_HEADROOM = 300L * 1024 * 1024
+
+    fun evaluate(totalRam: Long, abis: List<String>, sdk: Int, runtimeLoadable: Boolean): Capability {
+        val reasons = mutableListOf<String>()
+        if ("arm64-v8a" !in abis) reasons.add("The on-device runtime needs a 64-bit ARM processor (arm64-v8a).")
+        if (sdk < 26) reasons.add("Android 8.0 or newer is required.")
+        if (totalRam in 1 until MIN_TOTAL_RAM) reasons.add("At least 4 GB of RAM is needed; this device reports ${totalRam / (1024 * 1024)} MB.")
+        if (!runtimeLoadable) reasons.add("The LiteRT-LM runtime could not be loaded on this device.")
+        return Capability(reasons.isEmpty(), reasons)
+    }
+
+    fun canLoadNow(availableRam: Long): String? =
+        if (availableRam in 0 until MIN_FREE_RAM_TO_LOAD) "Only ${availableRam / (1024 * 1024)} MB of memory is free. Close some apps and try again." else null
+
+    fun canDownload(freeStorage: Long, spec: ModelSpec, alreadyDownloaded: Long): String? {
+        val needed = spec.expectedBytes - alreadyDownloaded + STORAGE_HEADROOM
+        return if (freeStorage in 0 until needed) "Not enough free storage: ${needed / (1024 * 1024)} MB needed." else null
+    }
+}
+
+/** Engine lifecycle states reported to the UI. */
+enum class EngineState { UNLOADED, LOADING, READY, GENERATING, ERROR }
+
+/** Single source of truth for "is AI available right now, and if not, why". */
+object AiAvailability {
+    fun describe(enabled: Boolean, capability: Capability, installed: Boolean, downloading: Boolean, engine: EngineState, error: String?): JSONObject {
+        val (state, available, message) = when {
+            !enabled -> Triple("disabled", false, "AI Security Analyst is off. Tessiv works normally without it.")
+            !capability.supported -> Triple("unsupported", false, capability.reasons.joinToString(" "))
+            downloading -> Triple("downloading", false, "The model is downloading.")
+            !installed -> Triple("not_installed", false, "Download or import the model to use the AI analyst.")
+            engine == EngineState.ERROR -> Triple("error", false, error ?: "The model failed to load.")
+            engine == EngineState.LOADING -> Triple("loading", false, "Loading the model into memory…")
+            engine == EngineState.GENERATING -> Triple("generating", true, "Answering…")
+            engine == EngineState.READY -> Triple("ready", true, "Loaded in memory and ready.")
+            else -> Triple("installed", true, "Installed. It loads automatically when you ask something.")
+        }
+        return JSONObject().put("state", state).put("available", available).put("message", message)
+    }
+}
+
+/**
+ * Removes secrets and personal identifiers from any text before it reaches the model, and neutralises
+ * attacker-controlled strings (app names can contain instructions) by flattening them to short single lines.
+ */
+object Sanitizer {
+    private val patterns = listOf(
+        // Keyword secrets first, and only with an explicit separator, so ordinary words after "token" survive.
+        Regex("(?i)\\b(password|passwd|pwd|passcode|pin|secret|token|api[_-]?key|authorization)\\b\\s*[:=]\\s*\\S+") to "[secret]",
+        Regex("(?i)\\bbearer\\s+\\S+") to "[secret]",
+        Regex("eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}") to "[token]",
+        Regex("\\b(hf|sk|ghp|gho|github_pat|xox[abpr]|AKIA|AIza)[A-Za-z0-9_\\-]{12,}\\b") to "[token]",
+        Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}") to "[email]",
+        Regex("(?i)\\b(https?|ftp|content|file)://\\S+") to "[url]",
+        Regex("\\b[0-9a-fA-F]{32,}\\b") to "[hash]",
+        Regex("\\b(?=[A-Za-z0-9_\\-]{32,}\\b)(?=[A-Za-z0-9_\\-]*[0-9])(?=[A-Za-z0-9_\\-]*[A-Za-z])[A-Za-z0-9_\\-]+\\b") to "[redacted]",
+        Regex("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b") to "[ip]",
+        Regex("(?i)\\b(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}\\b") to "[ip]",
+        Regex("\\+?\\d[\\d ()\\-]{8,}\\d") to "[number]",
+    )
+
+    fun text(input: String?, maxLength: Int = 240): String {
+        if (input == null) return ""
+        var s = input.replace(Regex("[\\p{Cntrl}&&[^\\n]]"), " ")
+        for ((pattern, replacement) in patterns) s = pattern.replace(s, replacement)
+        s = s.replace(Regex("\\s+"), " ").trim()
+        return if (s.length > maxLength) s.take(maxLength - 1).trimEnd() + "…" else s
+    }
+
+    /** Names and labels come from other apps: single line, short, no markup that looks like instructions. */
+    fun label(input: String?) = text(input, 60).replace(Regex("[<>{}\\[\\]`#]"), "")
+
+    /** A user's question: secrets they may have pasted are redacted, length is bounded. */
+    fun question(input: String?) = text(input, 500)
+}
+
+/** Converts a stored app record into the structured, minimal facts the model may see. */
+object FindingFacts {
+    private const val PLAY = "com.android.vending"
+    private val grantedSignals = mapOf(
+        "android.permission.READ_SMS" to "SMS_READ_GRANTED", "android.permission.CAMERA" to "CAMERA_GRANTED",
+        "android.permission.RECORD_AUDIO" to "MICROPHONE_GRANTED", "android.permission.READ_CONTACTS" to "CONTACTS_GRANTED",
+        "android.permission.ACCESS_FINE_LOCATION" to "PRECISE_LOCATION_GRANTED",
+    )
+    private val specialSignals = mapOf(
+        "overlay" to "OVERLAY_ALLOWED", "install_apps" to "CAN_INSTALL_APPS", "notification_listener" to "NOTIFICATION_ACCESS",
+        "usage_access" to "USAGE_ACCESS", "all_files" to "ALL_FILES_ACCESS", "write_settings" to "MODIFY_SYSTEM_SETTINGS",
+        "background_location" to "BACKGROUND_LOCATION",
+    )
+
+    fun riskLevel(app: JSONObject, trusted: Boolean): String {
+        if (trusted) return "TRUSTED_BY_USER"
+        val findings = app.optJSONArray("findings") ?: JSONArray()
+        val all = (0 until findings.length()).map { findings.getJSONObject(it) }
+        return when {
+            all.any { it.optString("severity") == "danger" } -> "CRITICAL_REVIEW"
+            all.any { it.optString("priority") == "high" } -> "HIGH_REVIEW"
+            all.any { it.optString("severity") == "warning" } -> "MODERATE_REVIEW"
+            all.isNotEmpty() -> "INFORMATIONAL"
+            else -> "NO_FINDINGS"
+        }
+    }
+
+    fun signals(app: JSONObject): List<String> {
+        val out = mutableListOf<String>()
+        val system = app.optBoolean("system")
+        if (system) out.add("SYSTEM_APP")
+        else when (app.opt("installer")) { PLAY -> out.add("INSTALLED_FROM_PLAY"); null, JSONObject.NULL -> out.add("INSTALLER_UNKNOWN"); else -> out.add("SIDELOADED") }
+        if (app.optBoolean("accessibilityEnabled")) out.add("ACCESSIBILITY_ENABLED")
+        if (app.optBoolean("adminActive")) out.add("DEVICE_ADMIN_ACTIVE")
+        val perms = app.optJSONArray("permissions") ?: JSONArray()
+        for (i in 0 until perms.length()) { val p = perms.getJSONObject(i); if (p.optBoolean("granted")) grantedSignals[p.optString("name")]?.let { out.add(it) } }
+        val special = app.optJSONArray("special") ?: JSONArray()
+        for (i in 0 until special.length()) { val s = special.getJSONObject(i); if (s.optString("state") == "allowed") specialSignals[s.optString("id")]?.let { out.add(it) } }
+        return out.distinct()
+    }
+
+    /** Only allowlisted fields leave this function. Certificates, hashes, file paths and full permission lists never do. */
+    fun app(app: JSONObject, trusted: Boolean, network: JSONObject? = null): JSONObject {
+        val findings = app.optJSONArray("findings") ?: JSONArray()
+        val reasons = JSONArray()
+        for (i in 0 until minOf(findings.length(), 6)) {
+            val f = findings.getJSONObject(i)
+            reasons.put(JSONObject().put("rule", Sanitizer.label(f.optString("id"))).put("priority", f.optString("priority", "informational")).put("explanation", Sanitizer.text(f.optString("explanation"), 220)))
+        }
+        return JSONObject().put("app", Sanitizer.label(app.optString("name"))).put("riskLevel", riskLevel(app, trusted))
+            .put("signals", JSONArray(signals(app))).put("findings", reasons).also { if (network != null) it.put("network", network) }
+    }
+}
+
+/** Condenses many timeline events into counts and a few notable lines, so raw history is never sent wholesale. */
+object EventDigest {
+    fun build(events: JSONArray, since: Long, maxNotable: Int = 12): JSONObject {
+        val inWindow = (0 until events.length()).map { events.getJSONObject(it) }.filter { it.optLong("time") >= since }
+        val byTitle = inWindow.groupingBy { it.optString("title") }.eachCount()
+        val notable = inWindow.sortedWith(compareByDescending<JSONObject> { if (it.optString("severity") == "warning" || it.optString("severity") == "danger") 1 else 0 }.thenByDescending { it.optLong("time") })
+            .filter { it.optString("title") !in setOf("Application scan completed", "Background check completed") }
+            .take(maxNotable)
+        return JSONObject().put("events", inWindow.size).put("warnings", inWindow.count { it.optString("severity") in setOf("warning", "danger") })
+            .put("countsByType", JSONObject(byTitle.entries.sortedByDescending { it.value }.take(12).associate { Sanitizer.label(it.key) to it.value }))
+            .put("notable", JSONArray(notable.map { JSONObject().put("type", Sanitizer.label(it.optString("title"))).put("severity", it.optString("severity")).put("detail", Sanitizer.text(it.optString("detail"), 160)) }))
+    }
+}

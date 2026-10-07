@@ -78,6 +78,21 @@ export default function Settings() {
           onPress={() => open('battery')}
         />
       </Surface>
+      <SectionHeader
+        title="AI Security Analyst"
+        detail="Optional on-device AI that explains Tessiv's findings. It never decides what is risky."
+      />
+      <Surface>
+        <SettingsRow
+          title="AI Security Analyst"
+          detail="Model, download, memory and privacy"
+          value={data.settings.aiEnabled === 'true' ? 'On' : 'Off'}
+          onPress={() => nav.navigate('AiAnalyst')}
+        />
+        {data.settings.aiEnabled === 'true' ? (
+          <SettingsRow title="Ask Tessiv" detail="Chat about your device's findings" onPress={() => nav.navigate('AskTessiv')} />
+        ) : null}
+      </Surface>
       <SectionHeader title="Notifications" />
       <Surface>
         <SettingsRow

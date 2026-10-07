@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Reads whether a strong biometric is enrolled; Tessiv never prompts for or stores biometrics. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Only for the user-started AI model download, shown as an ongoing notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Per-app data usage. Only effective after the user grants Usage access in Android Settings. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <!-- Android 11+ only lets apps holding All files access open the system "clear all app cache" dialog.
@@ -43,6 +46,8 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/cache_cleaner_service" />
         </service>
+        <service android:name=".ai.ModelDownloadService" android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <service android:name=".watch.WatchJobService" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>

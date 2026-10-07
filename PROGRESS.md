@@ -227,3 +227,20 @@ Status: standard-mode source implemented with local checks; acceptance criteria 
 - If the service is off, the UI explains what it can and cannot do and opens Accessibility settings. It also mentions Android's "Allow restricted settings" step for sideloaded apps, and offers the manual one-by-one mode instead. Cleaning starts automatically once the service is on.
 - Verified: 34 JVM tests, 17 Node tests, 9 UI tests and TypeScript passed; the arm64 build installed; Android lists `CacheCleanerService` (off by default). **Not yet verified on the phone:** an actual automated clean, which needs the user to turn the service on and agree to clearing selected apps' caches.
 - Note: once the service is on, Tessiv's own audit flags Tessiv as an app with an enabled accessibility service, which is accurate.
+
+## Optional on-device AI Security Analyst - 2026-10-07
+
+- **Runtime:** LiteRT-LM (`litertlm-android` 0.16.1, Apache-2.0, arm64 JNI library about 21 MB). Version 0.18.0 needs Kotlin 2.4. Every release from 0.9 to 0.16.1 ships Kotlin 2.3 class metadata, and this Kotlin 2.1.20 toolchain reads up to 2.2. The app module therefore compiles with `-Xskip-metadata-version-check`; the build succeeded. MLC LLM was not needed.
+- **Model:** `litert-community/Gemma3-1B-IT/gemma3-1b-it-int4.litertlm`, 584,417,280 bytes. The repository is gated: an anonymous request returned `401 GatedRepo`. Tessiv therefore offers a download with the user's own read token (not stored, sent only to huggingface.co) or the import of a file the user already has. The hash is not public, so SHA-256 is recorded on install and displayed. The model is never bundled; the APK grew from 62 MB to 84 MB for the runtime only.
+- **Native code:** sanitizer, allowlisted finding facts, event digest, prompt builder with budget and untrusted-data rules, knowledge base (24 entries) with retrieval, capability and availability states, verified model files, and a resumable downloader (all JVM-tested). Also the context assembly, the inference service (lazy load, single thread, streaming, cancel, idle and memory-pressure unload) and the download foreground service.
+- **UI:**
+  - The AI Security Analyst screen: enable, status, model name, version, license, storage, SHA-256, inference state, RAM, download/import/initialize/unload/update/delete, and idle timeout.
+  - The Ask Tessiv chat, with suggestions and app-specific questions.
+  - "Explain with Tessiv AI", "Why was this flagged?", "Recommended actions" and "Ask about this app" on App details.
+  - Today and this-week summaries on Home and Activity.
+  - Every answer shows "What Tessiv shared with the AI".
+- **Tests:**
+  - 45 Kotlin JVM tests (11 for the AI): availability states, capability rejection, sanitization of secrets and injection-shaped names, allowlisted facts, the system-prompt rules, prompt budget and truncation, a bounded event digest, knowledge retrieval, model finish/import/delete, a resumable download that never sends the token to the redirect host (local HTTP servers), and a clear gated-access error.
+  - 12 UI tests: the AI-disabled state, the download token being used once and cleared, delete confirmation, and token streaming filtered by request id.
+  - 17 Node tests; TypeScript passed.
+- **Device:** the APK built with LiteRT-LM. The first install attempt failed with `INSTALL_FAILED_USER_RESTRICTED` because the phone was asleep and locked, so HyperOS could not show its USB-install confirmation. An installer was waiting for unlock. On-device inference has not been run yet: it needs the user's Hugging Face token or a model file.

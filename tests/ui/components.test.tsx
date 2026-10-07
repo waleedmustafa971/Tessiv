@@ -13,6 +13,13 @@ import {
 import Network from '../../src/screens/Network';
 import Home from '../../src/screens/Home';
 import CacheCleaner from '../../src/screens/CacheCleaner';
+import AskTessiv from '../../src/screens/AskTessiv';
+import AiAnalyst from '../../src/screens/AiAnalyst';
+import { DeviceEventEmitter } from 'react-native';
+import { Chip } from '../../src/components/ui';
+const aiFixture = (patch: object) => {
+  (global as any).__aiStatus = { ...(global as any).__aiStatusBase, ...patch };
+};
 import NativeSecurity from '../../specs/NativeSecurity';
 describe('real UI components with test-only native fixtures', () => {
   test('network screen states DNS-only coverage and starts the monitor through the bridge', async () => {
@@ -179,6 +186,73 @@ describe('real UI components with test-only native fixtures', () => {
     await act(async () => {
       tree!.unmount();
     });
+  });
+  test('AI disabled: Ask Tessiv explains and never generates', async () => {
+    aiFixture({});
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<SecurityProvider><AskTessiv {...({ route: { params: { task: 'summary', days: 1 } } } as any)} /></SecurityProvider>);
+    });
+    const text = JSON.stringify(tree!.toJSON());
+    expect(text).toContain('AI Security Analyst is off');
+    expect(text).toContain('Everything else in Tessiv keeps working');
+    expect(NativeSecurity.aiGenerate).not.toHaveBeenCalled();
+    await act(async () => tree!.unmount());
+  });
+  test('model download uses the token once and delete needs confirmation', async () => {
+    aiFixture({ enabled: true, availability: { state: 'not_installed', available: false, message: 'Download or import the model.' } });
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<SecurityProvider><AiAnalyst /></SecurityProvider>);
+    });
+    const button = (title: string) => tree!.root.findAllByType(Button).find((b) => b.props.title === title)!;
+    await act(async () => button('Download model (about 560 MB)').props.onPress());
+    const input = tree!.root.findAll((n) => n.props.accessibilityLabel === 'Hugging Face access token' && n.props.onChangeText)[0];
+    expect(input.props.secureTextEntry).toBe(true);
+    await act(async () => input.props.onChangeText('hf_exampletoken'));
+    await act(async () => button('Start download').props.onPress());
+    expect(NativeSecurity.aiDownload).toHaveBeenCalledWith('hf_exampletoken');
+    expect(tree!.root.findAll((n) => n.props.value === 'hf_exampletoken').length).toBe(0);
+    await act(async () => tree!.unmount());
+
+    aiFixture({ enabled: true, availability: { state: 'installed', available: true, message: 'Installed.' }, model: { ...(global as any).__aiStatusBase.model, installed: true, bytes: 584417280, sha256: 'ab'.repeat(32), source: 'huggingface' }, storageBytes: 584417280 });
+    await act(async () => {
+      tree = renderer.create(<SecurityProvider><AiAnalyst /></SecurityProvider>);
+    });
+    expect(JSON.stringify(tree!.toJSON())).toContain('557.3 MB');
+    await act(async () => button('Delete model').props.onPress());
+    expect(NativeSecurity.aiDelete).not.toHaveBeenCalled();
+    await act(async () => tree!.root.findAllByType(Button).filter((b) => b.props.title === 'Delete model').pop()!.props.onPress());
+    expect(NativeSecurity.aiDelete).toHaveBeenCalledTimes(1);
+    await act(async () => tree!.unmount());
+    aiFixture({});
+  });
+  test('answers stream from native events for the matching request only', async () => {
+    aiFixture({ enabled: true, availability: { state: 'installed', available: true, message: 'Installed.' }, model: { ...(global as any).__aiStatusBase.model, installed: true } });
+    (NativeSecurity.aiGenerate as jest.Mock).mockClear();
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<SecurityProvider><AskTessiv {...({ route: { params: undefined } } as any)} /></SecurityProvider>);
+    });
+    const chip = tree!.root.findAllByType(Chip).find((c) => c.props.label === 'Which apps should I review first?')!;
+    await act(async () => chip.props.onPress());
+    const [requestId, task] = (NativeSecurity.aiGenerate as jest.Mock).mock.calls[0];
+    expect(task).toBe('prioritize');
+    const send = (event: object) => DeviceEventEmitter.emit('TessivAi', { payload: JSON.stringify(event) });
+    await act(async () => {
+      send({ requestId: 'someone-else', type: 'token', text: 'IGNORED', data: null });
+      send({ requestId, type: 'context', text: null, data: { overview: { appsAnalyzed: 3 } } });
+      send({ requestId, type: 'token', text: 'Start with ', data: null });
+      send({ requestId, type: 'token', text: 'the high-priority group.', data: null });
+      send({ requestId, type: 'done', text: null, data: null });
+    });
+    const text = JSON.stringify(tree!.toJSON());
+    expect(text).toContain('Start with the high-priority group.');
+    expect(text).not.toContain('IGNORED');
+    expect(text).toContain('Tessiv\'s rules decide risk');
+    expect(text).toContain('What Tessiv shared with the AI');
+    await act(async () => tree!.unmount());
+    aiFixture({});
   });
   test('theme selection is persisted through the bridge', async () => {
     function Harness() {

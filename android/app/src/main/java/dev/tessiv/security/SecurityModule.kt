@@ -11,9 +11,12 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Base64
 import com.facebook.react.bridge.ActivityEventListener
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.annotations.ReactModule
+import dev.tessiv.security.ai.AiService
+import dev.tessiv.security.ai.PromptBuilder
 import dev.tessiv.security.data.SecurityDatabase
 import dev.tessiv.security.device.CacheCleaner
 import dev.tessiv.security.device.DeviceIntegrity
@@ -44,7 +47,11 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
     private var pendingRequest=0
     private var cacheBefore: Long?=null
     private var pendingStarted=0L
-    init { context.addActivityEventListener(this) }
+    init {
+        context.addActivityEventListener(this)
+        // Streams AI chunks to JavaScript; payloads are JSON strings so the bridge contract stays simple.
+        AiService.listener = { event -> try { context.emitDeviceEvent("TessivAi", Arguments.createMap().apply { putString("payload", event.toString()) }) } catch (_: Exception) {} }
+    }
     override fun getName()="Security"
     private fun run(promise: Promise, block: () -> Any?) = submit(executor,promise,block)
     private fun submit(target: java.util.concurrent.ExecutorService, promise: Promise, block: () -> Any?) { target.execute { try { promise.resolve(block()) } catch(_: Exception) { promise.reject("SECURITY_OPERATION_FAILED","Operation unavailable or access denied. No result was inferred.") } } }
@@ -66,11 +73,13 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
             "backgroundWatch" -> value in Watch.intervals
             // Packages the user keeps out of cache cleaning, comma separated.
             "cacheKeep" -> value.length<=40000 && (value.isEmpty() || value.split(',').all { it.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) })
-            "onboarded","reducedMotion","notifyApplications","notifyChanges","quietHours" -> value in setOf("true","false")
+            "aiIdleMinutes" -> value in setOf("1","5","15","30")
+            "onboarded","reducedMotion","notifyApplications","notifyChanges","quietHours","aiEnabled" -> value in setOf("true","false")
             else -> false
         })
         db.setSetting(key,value)
         if(key=="retention") db.prune()
+        if(key=="aiEnabled" && value=="false") { AiService.cancelDownload(); AiService.unload() }
         if(key=="backgroundWatch") { Watch.reschedule(context); db.event("system","neutral",if(value=="off") "Background watch turned off" else "Background watch turned on",if(value=="off") "Changes are only compared when you scan." else "Tessiv asks Android to check for app, access and device changes about every $value hour${if(value=="1") "" else "s"}. Android may delay checks to save battery.") }
         null
     }
@@ -160,6 +169,25 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
     }
     override fun autoCleanStatus(promise: Promise)=submit(fast,promise) { dev.tessiv.security.cleaner.AutoClean.status(context).toString() }
     override fun stopAutoClean(promise: Promise)=submit(fast,promise) { dev.tessiv.security.cleaner.AutoClean.stop(context); null }
+    override fun aiStatus(promise: Promise)=submit(fast,promise) { AiService.status(context).toString() }
+    override fun aiDownload(token: String, promise: Promise)=submit(fast,promise) {
+        require(token.length<=200)
+        if(!AiService.enabled(context)) throw IllegalStateException("AI is off")
+        JSONObject().put("result",AiService.startDownload(context,token.ifBlank { null })).toString()
+    }
+    override fun aiCancelDownload(promise: Promise)=submit(fast,promise) { AiService.cancelDownload(); null }
+    override fun aiImport(promise: Promise)=picker(805,Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),promise)
+    override fun aiLoad(promise: Promise)=submit(fast,promise) { AiService.load(context); null }
+    override fun aiUnload(promise: Promise)=submit(fast,promise) { AiService.unload(); null }
+    override fun aiDelete(promise: Promise)=submit(fast,promise) { AiService.delete(context); null }
+    override fun aiGenerate(requestId: String, task: String, packageName: String, question: String, days: Double, promise: Promise)=submit(fast,promise) {
+        require(requestId.length in 1..64 && question.length<=2000 && packageName.length<=255)
+        if(!AiService.enabled(context)) throw IllegalStateException("AI is off")
+        val kind=when(task) { "explain" -> PromptBuilder.Task.EXPLAIN; "why" -> PromptBuilder.Task.WHY_FLAGGED; "actions" -> PromptBuilder.Task.ACTIONS
+            "summary" -> PromptBuilder.Task.SUMMARY; "prioritize" -> PromptBuilder.Task.PRIORITIZE; "ask" -> PromptBuilder.Task.ASK; else -> throw IllegalArgumentException("Unknown task") }
+        AiService.generate(context,requestId,kind,packageName.ifBlank { null },question.ifBlank { null },days.toInt().coerceIn(1,7)); null
+    }
+    override fun aiCancel(requestId: String, promise: Promise)=submit(fast,promise) { AiService.cancel(requestId); null }
     override fun appCache(packageName: String, promise: Promise)=submit(fast,promise) {
         require(packageName.length in 1..255)
         JSONObject().put("packageName",packageName).put("cache",CacheCleaner(context).appCache(packageName) ?: JSONObject.NULL).toString()
@@ -206,6 +234,14 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
             }
             return
         }
+        if(requestCode==805) {
+            val uri=data?.data
+            if(resultCode!=Activity.RESULT_OK || uri==null) { promise.resolve(JSONObject().put("result","cancelled").toString()); return }
+            run(promise) {
+                context.contentResolver.openInputStream(uri)?.use { AiService.importModel(context,it).put("result","imported").toString() } ?: throw IllegalStateException("File unreadable")
+            }
+            return
+        }
         if(requestCode==803) {
             if(resultCode==Activity.RESULT_OK) { DnsVpnService.start(context); promise.resolve("started") } else promise.resolve("denied")
             return
@@ -229,6 +265,7 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
     override fun clearHistory(promise: Promise)=run(promise) { db.clearHistory(); null }
     override fun invalidate() {
         context.removeActivityEventListener(this)
+        AiService.listener=null
         pending?.reject("MODULE_CLOSED","Picker interrupted."); pending=null
         // The database is a process singleton shared with the VPN service and background job, so it stays open.
         executor.shutdown(); fast.shutdown(); super.invalidate()

@@ -323,3 +323,11 @@ END OF TERMS AND CONDITIONS
 
 
 Hermes — MIT; Meta Platforms and contributors. Hermes binary notices must be verified from the resolved AAR before distribution.
+
+## LiteRT-LM (com.google.ai.edge.litertlm:litertlm-android 0.16.1)
+
+Apache License 2.0. Copyright The LiteRT-LM Authors. https://github.com/google-ai-edge/LiteRT-LM. Transitive dependencies: Gson (Apache 2.0), kotlinx-coroutines (Apache 2.0) and kotlin-reflect (Apache 2.0).
+
+## Gemma 3 1B Instruct (not bundled)
+
+The model is not distributed with Tessiv. Users download it from https://huggingface.co/litert-community/Gemma3-1B-IT under Google's Gemma Terms of Use (https://ai.google.dev/gemma/terms), which they accept on Hugging Face.

@@ -18,6 +18,10 @@ import {
 } from '../components/ui';
 import { useSecurity } from '../state/SecurityProvider';
 import { ACCESS_TYPES, accessState } from '../core/security.cjs';
+import { AiAnswer } from '../components/ai';
+import { useAiAnswer } from '../state/useAi';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 export default function AppDetails({
   route,
 }: NativeStackScreenProps<Routes, 'AppDetails'>) {
@@ -28,6 +32,8 @@ export default function AppDetails({
   const [icon, setIcon] = useState('');
   const [hash, setHash] = useState('');
   const [hashing, setHashing] = useState(false);
+  const ai = useAiAnswer();
+  const nav = useNavigation<NativeStackNavigationProp<Routes>>();
   const [lookups, setLookups] = useState<DnsAggregate[] | null>(null);
   const [appRule, setAppRule] = useState<NetworkRule | undefined>();
   const loadNetwork = async (live: () => boolean) => {
@@ -122,6 +128,28 @@ export default function AppDetails({
         />
         <SettingsRow title="APK parts" value={`${a.splitApks + 1}`} />
       </Surface>
+      {data.settings.aiEnabled === 'true' ? (
+        <View style={{ gap: 10 }}>
+          <SectionHeader title="Tessiv AI" detail="On-device explanations of the findings below. Tessiv's rules stay in charge." />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {(
+              [
+                ['Explain with Tessiv AI', 'explain'],
+                ['Why was this flagged?', 'why'],
+                ['Recommended actions', 'actions'],
+              ] as const
+            ).map(([label, task]) => (
+              <View key={task} style={{ minWidth: 150, flexGrow: 1 }}>
+                <Button secondary title={label} disabled={ai.busy} onPress={() => void ai.run(task, { packageName: a.packageName })} />
+              </View>
+            ))}
+            <View style={{ minWidth: 150, flexGrow: 1 }}>
+              <Button secondary title="Ask about this app" onPress={() => nav.navigate('AskTessiv', { packageName: a.packageName, appName: a.name })} />
+            </View>
+          </View>
+          <AiAnswer answer={ai} />
+        </View>
+      ) : null}
       <SectionHeader
         title="Review signals"
         detail="Heuristics identify capabilities to review; they are not malware verdicts."

@@ -25,6 +25,15 @@ export interface Spec extends TurboModule {
   clearAppCache(): Promise<string>;
   appCache(packageName: string): Promise<string>;
   autoClean(packages: string): Promise<string>;
+  aiStatus(): Promise<string>;
+  aiDownload(token: string): Promise<string>;
+  aiCancelDownload(): Promise<void>;
+  aiImport(): Promise<string>;
+  aiLoad(): Promise<void>;
+  aiUnload(): Promise<void>;
+  aiDelete(): Promise<void>;
+  aiGenerate(requestId: string, task: string, packageName: string, question: string, days: number): Promise<void>;
+  aiCancel(requestId: string): Promise<void>;
   autoCleanStatus(): Promise<string>;
   stopAutoClean(): Promise<void>;
 }

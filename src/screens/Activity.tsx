@@ -8,6 +8,7 @@ import type {
 import type { Routes } from '../models';
 import {
   ActivityTimeline,
+  Button,
   EmptyState,
   Label,
   Page,
@@ -39,6 +40,16 @@ export default function Activity() {
               Activity
             </Label>
             <Label muted>Observed actions, stored only on your device.</Label>
+            {data.settings.aiEnabled === 'true' ? (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Button secondary title="Summarize today" onPress={() => nav.navigate('AskTessiv', { task: 'summary', days: 1 })} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button secondary title="Summarize week" onPress={() => nav.navigate('AskTessiv', { task: 'summary', days: 7 })} />
+                </View>
+              </View>
+            ) : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {[
                 'all',

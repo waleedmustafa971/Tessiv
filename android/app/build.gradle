@@ -37,8 +37,15 @@ android {
         }
     }
 }
+// LiteRT-LM 0.9+ ships Kotlin 2.3 class metadata, one step newer than this project's Kotlin 2.1 compiler reads.
+// Scoped to this module only; the library's bytecode targets the JVM normally and its API use here is small.
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    compilerOptions.freeCompilerArgs.add('-Xskip-metadata-version-check')
+}
 dependencies {
     implementation('com.facebook.react:react-android')
     implementation('com.facebook.react:hermes-android')
+    // On-device LLM runtime (Apache-2.0). 0.16.1 is the newest release depending on Kotlin 2.2 libraries; 0.17+ needs Kotlin 2.4.
+    implementation('com.google.ai.edge.litertlm:litertlm-android:0.16.1')
     testImplementation('junit:junit:4.13.2')
 }

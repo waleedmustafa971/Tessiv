@@ -263,6 +263,16 @@ export default function Home() {
           }}
           disabled={scanning}
         />
+        {data.settings.aiEnabled === 'true' ? (
+          <>
+            <Button title="Ask Tessiv" secondary onPress={() => nav.navigate('AskTessiv')} />
+            <Button
+              title="Summarize Today's Activity"
+              secondary
+              onPress={() => nav.navigate('AskTessiv', { task: 'summary', days: 1 })}
+            />
+          </>
+        ) : null}
         <Button
           title="Check Device Security"
           secondary

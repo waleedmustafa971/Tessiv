@@ -194,4 +194,8 @@ export type Routes = {
   Licenses: undefined;
   DeviceCheck: undefined;
   CacheCleaner: undefined;
+  AiAnalyst: undefined;
+  AskTessiv:
+    | { task?: 'summary' | 'prioritize' | 'ask'; days?: number; question?: string; packageName?: string; appName?: string }
+    | undefined;
 };
