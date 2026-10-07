@@ -15,6 +15,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.format.Formatter
+import android.util.Log
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -34,7 +35,7 @@ object AutoClean {
     private class Session(val queue: List<Item>) {
         var index = 0; var cleaned = 0; var skipped = 0; var freed = 0L
         var itemStarted = 0L; var before: Long? = null
-        var clickedAt = 0L; var waitUntil = 0L; var confirms = 0; var finishing = false
+        var clickedAt = 0L; var confirmedAt = 0L; var waitUntil = 0L; var confirms = 0; var finishing = false
     }
 
     @Volatile private var session: Session? = null
@@ -80,7 +81,7 @@ object AutoClean {
         val s = session ?: return
         val item = s.queue.getOrNull(s.index) ?: return finish(context, s, stopped = false)
         s.before = CacheCleaner(context).appCache(item.packageName)
-        s.itemStarted = SystemClock.uptimeMillis(); s.clickedAt = 0; s.waitUntil = s.itemStarted + 900; s.confirms = 0
+        s.itemStarted = SystemClock.uptimeMillis(); s.clickedAt = 0; s.confirmedAt = 0; s.waitUntil = s.itemStarted + 900; s.confirms = 0
         Handler(Looper.getMainLooper()).post {
             service?.showProgress("Tessiv is clearing cache ${s.index + 1} of ${s.queue.size}: ${item.label}. Tap here to stop.")
             try {
@@ -98,9 +99,12 @@ object AutoClean {
         s.finishing = true
         worker.execute {
             val item = s.queue[s.index]
+            // Android's storage figures can lag a clear by a moment, so give them a short head start before measuring.
+            if (cleaned) Thread.sleep(800)
             val after = CacheCleaner(context).appCache(item.packageName)
             val freed = if (s.before != null && after != null) (s.before!! - after).coerceAtLeast(0) else 0
-            if (cleaned && (freed > 0 || after == 0L)) { s.cleaned++; s.freed += freed } else s.skipped++
+            if (cleaned) { s.cleaned++; s.freed += freed } else s.skipped++
+            Log.i("TessivAutoClean", "app ${s.index + 1}/${s.queue.size}: ${if (cleaned) "cleared" else "skipped"}, measured freed=$freed")
             s.index++
             s.finishing = false
             if (session === s && s.index < s.queue.size) begin(context) else if (session === s) finish(context, s, stopped = false)
@@ -128,19 +132,25 @@ object AutoClean {
         val item = s.queue.getOrNull(s.index) ?: return
         if (now - s.itemStarted > ITEM_TIMEOUT) { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); complete(svc, cleaned = false); return }
         if (now < s.waitUntil) return
+        // After "Clear cache?" is confirmed nothing else is read or tapped for this app. MIUI relabels its button to
+        // "Clear all data" once the cache is empty, which must never be mistaken for a step of this clean.
+        if (s.confirmedAt > 0) { if (now - s.confirmedAt > 1000) complete(svc, cleaned = true); return }
         val root = svc.rootInActiveWindow ?: return
         val pkg = root.packageName?.toString() ?: return
         // Only Settings screens are ever inspected; any other app's window is ignored entirely.
         if (pkg !in svc.settingsPackages) return
         val nodes = mutableListOf<AccessibilityNodeInfo>(); collect(root, nodes, 0)
         val texts = nodes.mapNotNull { it.text?.toString() ?: it.contentDescription?.toString() }
-        when (CacheClickPlanner.decide(pkg, texts, item.label, s.clickedAt > 0, now - s.clickedAt, svc.localizedClearCache)) {
+        val action = CacheClickPlanner.decide(pkg, texts, item.label, s.clickedAt > 0, now - s.clickedAt, svc.localizedClearCache)
+        // Action names only; screen text is never logged.
+        if (action != Action.WAIT) Log.i("TessivAutoClean", "app ${s.index + 1}: $action in $pkg")
+        when (action) {
             Action.CLEAR_CACHE -> if (click(svc, nodes, CacheClickPlanner.clearCache + svc.localizedClearCache.map { it.lowercase() })) { s.clickedAt = now; s.waitUntil = now + 700 }
             Action.OPEN_CLEAR_MENU -> if (click(svc, nodes, setOf("clear data"))) s.waitUntil = now + 800
             Action.OPEN_STORAGE -> if (click(svc, nodes, setOf("storage & cache", "storage and cache", "storage"))) s.waitUntil = now + 1000
             Action.CONFIRM -> {
                 if (++s.confirms > 2) { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); complete(svc, cleaned = false); return }
-                if (click(svc, nodes, CacheClickPlanner.confirm)) { s.clickedAt = now; s.waitUntil = now + 700 }
+                if (click(svc, nodes, CacheClickPlanner.confirm)) { s.confirmedAt = now; s.waitUntil = now + 700 }
             }
             Action.BACK_OUT -> { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); complete(svc, cleaned = false) }
             Action.DONE -> complete(svc, cleaned = true)

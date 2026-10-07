@@ -28,6 +28,7 @@ class AiTest {
  @Test fun capabilityRejectsWeakDevicesWithReasons() {
   assertTrue(AiCapability.evaluate(8*gb,listOf("arm64-v8a"),35,true).supported)
   val weak=AiCapability.evaluate(3*gb,listOf("armeabi-v7a"),35,true)
+  assertTrue("4 GB-class phones report about 3.7 GiB",AiCapability.evaluate(3_844_192L*1024,listOf("arm64-v8a"),29,true).supported)
   assertFalse(weak.supported);assertEquals(2,weak.reasons.size)
   assertFalse(AiCapability.evaluate(8*gb,listOf("arm64-v8a"),35,false).supported)
   assertNotNull(AiCapability.canLoadNow(500L*1024*1024));assertNull(AiCapability.canLoadNow(3*gb))

@@ -70,7 +70,7 @@ object NetworkMonitor {
         return identities.getOrPut(uid) {
             val pm = context.packageManager
             val packages = try { pm.getPackagesForUid(uid)?.sorted().orEmpty() } catch (_: Exception) { emptyList() }
-            if (packages.isEmpty()) null to when (uid) { 0 -> "Root"; 1000 -> "Android system"; 1051 -> "DNS resolver"; 1073 -> "Network stack"; else -> "UID $uid" }
+            if (packages.isEmpty()) null to when (uid) { 0 -> "Root"; 1000 -> "Android system"; 1051 -> "System DNS resolver (app not identifiable)"; 1073 -> "Network stack"; else -> "UID $uid" }
             else {
                 val label = try { pm.getApplicationLabel(pm.getApplicationInfo(packages[0], 0)).toString() } catch (_: Exception) { packages[0] }
                 packages[0] to if (packages.size > 1) "$label (+${packages.size - 1} sharing UID)" else label

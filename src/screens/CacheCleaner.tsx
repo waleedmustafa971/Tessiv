@@ -290,7 +290,7 @@ export default function CacheCleaner() {
         <SecurityAlert
           tone="neutral"
           title={`Freed ${formatBytes(auto.last.freed)}`}
-          detail={`Cleared ${auto.last.cleaned} of ${auto.last.total} app${auto.last.total === 1 ? '' : 's'}${auto.last.skipped ? `; ${auto.last.skipped} skipped (nothing to clear, or the page could not be read)` : ''}${auto.last.stopped ? '. Stopped by you' : ''}. Measured per app. App data and kept apps were not touched.`}
+          detail={`Cleared ${auto.last.cleaned} of ${auto.last.total} app${auto.last.total === 1 ? '' : 's'}${auto.last.skipped ? `; ${auto.last.skipped} skipped (the page could not be read in time)` : ''}${auto.last.stopped ? '. Stopped by you' : ''}. Freed space is what Android reports right after; its storage figures can take a while to catch up. App data and kept apps were not touched.`}
         />
       ) : null}
       {guided ? (

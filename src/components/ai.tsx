@@ -28,6 +28,7 @@ export function AiAnswer({ answer, title = 'Tessiv AI' }: { answer: Answer; titl
         </Label>
       ) : null}
       {answer.error ? <Label size={13} style={{ color: colors.warning }}>{answer.error}</Label> : null}
+      {answer.stopped ? <Label muted size={12}>Stopped.</Label> : null}
       {answer.busy ? <Button secondary title="Stop" onPress={answer.cancel} /> : null}
       <Label muted size={11}>
         Generated on this phone from Tessiv's own findings. Tessiv's rules decide risk; this text only explains them and can be wrong.

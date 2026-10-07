@@ -28,7 +28,8 @@ object ModelCatalog {
 data class Capability(val supported: Boolean, val reasons: List<String>)
 
 object AiCapability {
-    const val MIN_TOTAL_RAM = 4L * 1024 * 1024 * 1024
+    // Phones sold as 4 GB report roughly 3.6-3.8 GiB to apps.
+    const val MIN_TOTAL_RAM = 3_500L * 1024 * 1024
     const val MIN_FREE_RAM_TO_LOAD = 1_200L * 1024 * 1024
     const val STORAGE_HEADROOM = 300L * 1024 * 1024
 
@@ -36,7 +37,7 @@ object AiCapability {
         val reasons = mutableListOf<String>()
         if ("arm64-v8a" !in abis) reasons.add("The on-device runtime needs a 64-bit ARM processor (arm64-v8a).")
         if (sdk < 26) reasons.add("Android 8.0 or newer is required.")
-        if (totalRam in 1 until MIN_TOTAL_RAM) reasons.add("At least 4 GB of RAM is needed; this device reports ${totalRam / (1024 * 1024)} MB.")
+        if (totalRam in 1 until MIN_TOTAL_RAM) reasons.add("A phone with at least 4 GB of RAM is needed; this device reports ${totalRam / (1024 * 1024)} MB.")
         if (!runtimeLoadable) reasons.add("The LiteRT-LM runtime could not be loaded on this device.")
         return Capability(reasons.isEmpty(), reasons)
     }

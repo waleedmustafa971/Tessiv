@@ -176,6 +176,13 @@ export default function Network() {
           detail={`Private DNS is set to ${status.privateDnsStrict}. Android sends lookups straight to that provider over encrypted DNS, so the monitor sees nothing and can't enforce rules. Set Private DNS to Automatic or Off to use it.`}
         />
       ) : null}
+      {running && status && status.recent.length >= 5 && status.recent.filter((q) => q.uid === 1051).length / status.recent.length > 0.8 ? (
+        <SecurityAlert
+          tone="neutral"
+          title="Apps can't be identified on this phone"
+          detail="Here Android's own DNS resolver makes lookups on apps' behalf, so they appear under the system resolver. Hostnames and rules still work; per-app rules cannot match these lookups."
+        />
+      ) : null}
       {running && status && !status.attribution ? (
         <SecurityAlert
           tone="neutral"

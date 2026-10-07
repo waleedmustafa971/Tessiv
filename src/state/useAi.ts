@@ -53,6 +53,7 @@ let counter = 0;
 export function useAiAnswer() {
   const [text, setText] = useState('');
   const [phase, setPhase] = useState<'idle' | 'loading' | 'generating' | 'done' | 'error'>('idle');
+  const [stopped, setStopped] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [context, setContext] = useState<unknown>(null);
   const current = useRef<string | null>(null);
@@ -67,7 +68,9 @@ export function useAiAnswer() {
       }
       if (e.requestId !== current.current) return;
       if (e.type === 'context') setContext(e.data);
-      else if (e.type === 'status') setPhase(e.text === 'generating' ? 'generating' : 'loading');
+      else if (e.type === 'status') {
+        if (e.text !== 'cancelled') setPhase(e.text === 'generating' ? 'generating' : 'loading');
+      }
       else if (e.type === 'token') {
         setPhase('generating');
         setText((t) => t + (e.text ?? ''));
@@ -87,6 +90,7 @@ export function useAiAnswer() {
     const id = `ai-${Date.now()}-${++counter}`;
     current.current = id;
     setText('');
+    setStopped(false);
     setError(null);
     setContext(null);
     setPhase('loading');
@@ -99,9 +103,17 @@ export function useAiAnswer() {
     return id;
   }, []);
 
+  // The answer stops at once in the UI; the native run winds down in the background and its late output is ignored.
   const cancel = useCallback(() => {
-    if (current.current) void NativeSecurity.aiCancel(current.current).catch(() => {});
+    const id = current.current;
+    if (!id) return;
+    current.current = null;
+    setStopped(true);
+    setPhase('done');
+    void NativeSecurity.aiCancel(id).catch(() => {});
   }, []);
 
-  return { text, phase, error, context, run, cancel, busy: phase === 'loading' || phase === 'generating' };
+  // Small models sometimes use Markdown despite instructions; show clean text.
+  const clean = text.replace(/\*\*|__|^#{1,6}\s+/gm, '');
+  return { text: clean, phase, error, context, run, cancel, stopped, busy: phase === 'loading' || phase === 'generating' };
 }

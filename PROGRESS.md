@@ -244,3 +244,28 @@ Status: standard-mode source implemented with local checks; acceptance criteria 
   - 12 UI tests: the AI-disabled state, the download token being used once and cleared, delete confirmation, and token streaming filtered by request id.
   - 17 Node tests; TypeScript passed.
 - **Device:** the APK built with LiteRT-LM. The first install attempt failed with `INSTALL_FAILED_USER_RESTRICTED` because the phone was asleep and locked, so HyperOS could not show its USB-install confirmation. An installer was waiting for unlock. On-device inference has not been run yet: it needs the user's Hugging Face token or a model file.
+
+## Test-phone validation - 2026-10-07 (Redmi 9 M2004J19C, Android 10, MIUI 12, 3.7 GB RAM)
+
+- The user connected a different, passcode-free test phone and authorized Tessiv's install, its permissions and testing. Tessiv was freshly installed; HyperOS USB-install prompts were approved by automation.
+- **Verified on the phone:**
+  - First audit: 303 apps.
+  - Live status: RAM, storage, battery 26 °C, thermal None.
+  - Device check: TEE attestation reported a locked bootloader and verified boot, with the chain anchored to the pinned Google root. The June 2021 patch, USB debugging and the missing screen lock were flagged.
+  - DNS monitor: VPN consent was approved and `tun0` routed only 10.111.222.1/32. Lookups were forwarded to the network's resolvers. A rule for `neverssl.com` blocked it and its subdomains while `debian.org` still resolved. On Android 10, lookups are attributed to the system resolver (UID 1051); the UI now says so.
+  - Per-app data usage and the Privacy special-access counts.
+  - Background watch job 4101 persisted.
+  - Auto-clean through accessibility on MIUI 12 (Clear data › Clear cache › OK): 2 of 2 apps cleared, 30.5 MB measured.
+  - AI: the capability gate passed after the threshold fix; the gated Gemma download without a token showed the 401 guidance; import through the system picker worked. With the ungated stand-in Qwen3-0.6B int4 (Apache-2.0, not the product model), LiteRT-LM loaded on CPU in 4.8 s (process about 1.3 GB) and streamed a complete answer of 657 characters in about 55 s.
+- **Fixed after device findings:**
+  - First tap ignored while the keyboard is open.
+  - Onboarding copy.
+  - Resolver attribution note.
+  - The 4 GB-class RAM threshold, now 3.5 GiB.
+  - The MIUI "Clear all data" relabel after confirming caused a safe-but-wrong back-out; actions are now finished once "Clear cache?" is confirmed.
+  - Stale download error after import; an imported non-catalog file is no longer labelled Gemma.
+  - Thinking disabled and `<think>` text stripped.
+  - Plain-text answers.
+  - Stop: native cancel during prompt processing took about 19 s, so the UI now stops immediately.
+- **Not yet verified on the device:** the last batch of fixes (thinking off, plain text, instant Stop, labels) passed TypeScript, 12 UI and 46 JVM tests but was not rebuilt or installed. Also untested: AI unload/delete on the device, inference with the real Gemma 3 1B (needs the user's Hugging Face token), and the Android 11+ clean-all dialog. The UI dump helper fails while Tessiv's accessibility service is on (MIUI 12).
+- **Left on the test phone:** the stand-in model imported in Tessiv (delete it in AI Security Analyst), `/sdcard/Download/qwen3-0.6b-test.litertlm`, the accessibility service off (turned off for UI automation), the background watch at 1 h, and the screen timeout set to 30 minutes.

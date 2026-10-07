@@ -24,6 +24,8 @@ import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.google.ai.edge.litertlm.ThinkingConfig
+import android.util.Log
 import dev.tessiv.security.MainActivity
 import dev.tessiv.security.R
 import dev.tessiv.security.data.SecurityDatabase
@@ -46,6 +48,7 @@ object AiService {
     @Volatile private var engine: Engine? = null
     @Volatile private var conversation: Conversation? = null
     @Volatile private var activeRequest: String? = null
+    @Volatile private var cancelled: String? = null
     @Volatile var state = EngineState.UNLOADED; private set
     @Volatile private var error: String? = null
     @Volatile private var loadMillis = 0L
@@ -76,7 +79,10 @@ object AiService {
             .put("enabled", enabled(context))
             .put("availability", AiAvailability.describe(enabled(context), capability, files.installed(), downloading, state, error))
             .put("capability", JSONObject().put("supported", capability.supported).put("reasons", org.json.JSONArray(capability.reasons)))
-            .put("model", JSONObject().put("id", spec.id).put("name", spec.name).put("version", spec.version).put("license", spec.license).put("repository", spec.repository)
+            .put("model", JSONObject().put("id", spec.id)
+                // An imported file that isn't the published size is not presented as Gemma.
+                .put("name", if (files.installed() && meta.optString("source") == "imported" && files.model.length() != spec.expectedBytes) "Imported model" else spec.name)
+                .put("version", if (files.installed() && meta.optString("source") == "imported" && files.model.length() != spec.expectedBytes) "Not the published ${spec.name} file; answers may differ" else spec.version).put("license", spec.license).put("repository", spec.repository)
                 .put("installed", files.installed()).put("bytes", if (files.installed()) files.model.length() else 0).put("expectedBytes", spec.expectedBytes)
                 .put("sha256", meta.optString("sha256").ifEmpty { null } ?: JSONObject.NULL).put("installedAt", meta.optLong("installedAt").takeIf { it > 0 } ?: JSONObject.NULL)
                 .put("source", meta.optString("source").ifEmpty { null } ?: JSONObject.NULL))
@@ -157,16 +163,30 @@ object AiService {
                 ensureLoaded(app)
                 state = EngineState.GENERATING
                 val conv = engine!!.createConversation(ConversationConfig(systemInstruction = Contents.of(PromptBuilder.system),
-                    samplerConfig = SamplerConfig(40, 0.9, 0.3, 0), maxOutputToken = 360))
+                    samplerConfig = SamplerConfig(40, 0.9, 0.3, 0), maxOutputToken = 360,
+                    // Hidden reasoning would spend the small output budget on text the user never sees.
+                    thinkingConfig = ThinkingConfig(false)))
                 conversation = conv
                 val finished = CountDownLatch(1)
                 emit(requestId, "status", "generating")
+                var chunks = 0; var visible = 0; var inThought = false
                 conv.sendMessageAsync(prompt, object : MessageCallback {
-                    override fun onMessage(message: Message) { text(message).takeIf { it.isNotEmpty() }?.let { emit(requestId, "token", it) } }
+                    override fun onMessage(message: Message) {
+                        chunks++
+                        // Some models still emit <think>…</think>; that reasoning is never shown as the answer.
+                        var t = text(message)
+                        if (t.contains("<think>")) { inThought = true; t = t.substringBefore("<think>") }
+                        if (inThought) { if (t.contains("</think>")) { inThought = false; t = t.substringAfter("</think>") } else t = "" }
+                        if (t.isNotEmpty()) { visible += t.length; emit(requestId, "token", t) }
+                    }
                     override fun onDone() { finished.countDown() }
                     override fun onError(throwable: Throwable) { emit(requestId, "error", "Generation stopped: ${throwable.message ?: throwable.javaClass.simpleName}"); finished.countDown() }
                 })
                 if (!finished.await(3, TimeUnit.MINUTES)) { conv.cancelProcess(); emit(requestId, "error", "The answer took too long and was stopped.") }
+                // Counts only; prompts and answers are never logged.
+                Log.i("TessivAi", "generation finished: chunks=$chunks visibleChars=$visible")
+                if (cancelled == requestId) emit(requestId, "status", "cancelled")
+                else if (visible == 0) emit(requestId, "error", "The model finished without a readable answer. Try asking again, or use the published Gemma 3 1B model.")
                 try { conv.close() } catch (_: Exception) {}
                 conversation = null
                 emit(requestId, "done")
@@ -180,7 +200,8 @@ object AiService {
         }
     }
 
-    fun cancel(requestId: String) { if (activeRequest == requestId) try { conversation?.cancelProcess() } catch (_: Exception) {} }
+    /** Stops between model steps; while the prompt is still being read this can take several seconds on slow CPUs. */
+    fun cancel(requestId: String) { if (activeRequest == requestId) { cancelled = requestId; try { conversation?.cancelProcess() } catch (_: Exception) {} } }
 
     private fun text(message: Message) = message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
 
@@ -223,7 +244,7 @@ object AiService {
     }
 
     private fun recordInstall(context: Context, sha: String, source: String) {
-        error = null; if (state == EngineState.ERROR) state = EngineState.UNLOADED
+        error = null; downloadError = null; if (state == EngineState.ERROR) state = EngineState.UNLOADED
         db(context).setSetting("aiModel", JSONObject().put("sha256", sha).put("installedAt", System.currentTimeMillis()).put("source", source).toString())
         db(context).event("system", "neutral", "AI model installed", "${ModelCatalog.default.name} stored in Tessiv's private storage ($source). SHA-256 $sha.")
     }

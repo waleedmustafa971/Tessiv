@@ -29,6 +29,13 @@ class CacheClickPlannerTest {
   for(texts in listOf(listOf("Clear all data"),listOf("Clear storage"),listOf("Delete app data")))
    assertNotEquals(Action.CLEAR_CACHE,decide(miui,texts+"Chrome"))
  }
+ @Test fun miuiPageAfterClearingIsNeverActedOnAsAStep() {
+  // Once the cache is empty MIUI relabels its button "Clear all data"; the planner must not treat it as a cache step.
+  val after=listOf("App info","Gboard","Storage","294MB","Force stop","Uninstall updates","Clear all data")
+  assertNotEquals(Action.CLEAR_CACHE,CacheClickPlanner.decide(miui,after,"Gboard",false,0))
+  assertNotEquals(Action.OPEN_CLEAR_MENU,CacheClickPlanner.decide(miui,after,"Gboard",false,0))
+  assertEquals(Action.BACK_OUT,CacheClickPlanner.decide(miui,after+"OK","Gboard",true,300))
+ }
  @Test fun neverNavigatesOnAnotherAppsPage() {
   assertEquals(Action.WAIT,decide(miui,listOf("App info","Instagram","Clear data")))
   assertEquals(Action.WAIT,decide(aosp,listOf("App info","Chromecast","Storage & cache")))

@@ -191,6 +191,7 @@ export function Page({ children }: { children: React.ReactNode }) {
   return (
     <ScrollView
       contentContainerStyle={{ padding: 24, paddingBottom: 40, gap: 24 }}
+      keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: colors.background }}
     >
       {children}

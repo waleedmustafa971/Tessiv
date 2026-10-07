@@ -19,7 +19,7 @@ const steps = [
   ],
   [
     'Start with what you need.',
-    'No broad storage access, microphone recording or camera recording is requested. Choose folders only when cleaning files. Notifications are optional and can be enabled in Settings.',
+    'Tessiv never records audio, video or your screen. Extra access is optional and asked for only when you use the feature that needs it: Usage access for data and cache sizes, the DNS monitor’s VPN, notifications, and automatic cache cleaning.',
   ],
 ];
 export default function Onboarding() {
@@ -80,15 +80,15 @@ export default function Onboarding() {
               />
               <Button
                 secondary
-                title="Continue With Limited Protection"
+                title="Continue Without Audit"
                 disabled={busy}
                 onPress={() => {
                   void finish(false);
                 }}
               />
               <Label muted size={12}>
-                Enable Monitoring is unavailable until VPN forwarding is
-                validated.
+                The DNS monitor, background watch and AI analyst are off until
+                you turn them on.
               </Label>
             </>
           )}
