@@ -2,6 +2,12 @@
 
 Static, dependency-free marketing website. Warm off-white, restrained green, editorial serif headings, responsive mobile layout, a branded illustrative permission-review interface, accessible FAQ, and motion that respects reduced-motion preferences. No third-party fonts, trackers, forms, or requests to analytics providers. The illustration contains no personal device data and is explicitly labeled.
 
+## Feature coverage and film slot
+
+The editorial feature list covers app and device audits, all 12 special access types, background watch, DNS monitoring, network insight, cache cleaning, live status, optional on-device AI, and local history/file review. Privacy, FAQ and release limits distinguish implemented capabilities from the missing connection firewall, standalone signed release and unavailable Play Protect status. The APK download remains disabled.
+
+The near-top Film section replaces the hero illustration only after the video fires `loadeddata`; media/source errors restore the illustration. Its reserved hero area prevents layout shifts and missing media never exposes a broken player. The film (`dist/media/tessiv-film.mp4`, poster and `tessiv-film.vtt`) is built by `media/film/` (see its README). Its captions are burned into the picture, so the VTT track is offered but not shown by default. Music: “Clean Soul” by Kevin MacLeod (incompetech.com), CC BY 3.0; credited on the final frame and in `THIRD_PARTY_NOTICES.md`. Native controls and inline playback are enabled, without autoplay. With JavaScript disabled the illustration remains. All website requests stay local to its own assets.
+
 ## Preview and checks
 
 From the Tessiv project root:
@@ -50,3 +56,7 @@ The source checkout must be writable and outbound Git access available. APK bina
 - Standalone `assembleStandalone` and `packageStandalone` attempts were blocked by uncached `com.android.tools.lint:lint-gradle:31.12.0` in offline mode. No standalone APK or active download is claimed.
 - No Android device was connected during this work.
 - Publication status must be recorded from actual Sites workflow/deployment results, never inferred from site registration.
+
+## Feature refresh verification
+
+`node landing/check.mjs` and `node --check landing/dist/app.js` passed after this refresh. The landing check covers feature anchors, disabled release metadata, local media references and the film’s loaded/error states. The existing 390/768/1440 px browser test was attempted again, but Playwright could not create its driver pipe (`WinError 5`); visual responsive and dark-mode browser verification remains pending.

@@ -93,6 +93,8 @@ class AiTest {
   assertEquals(201,digest.getInt("events"));assertEquals(5,digest.getInt("warnings"))
   val notable=digest.getJSONArray("notable");assertEquals(5,notable.length())
   assertEquals("Special access changed",notable.getJSONObject(0).getString("type"));assertFalse(digest.toString().contains("secret123"))
+  val changes=digest.getJSONObject("changes")
+  assertEquals(5,changes.getInt("specialAccessChanges"));assertEquals(196,changes.getInt("appsUpdated"));assertEquals(0,changes.getInt("appsFirstSeen"))
  }
  @Test fun knowledgeRetrievalFindsRelevantEntries() {
   val kb=KnowledgeBase.parse(File("android/app/src/main/assets/security-knowledge.json").readText())

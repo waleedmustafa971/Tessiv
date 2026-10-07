@@ -7,6 +7,14 @@
     }), {threshold: 0.08});
     document.querySelectorAll('.reveal').forEach(element => observer.observe(element));
   }
+  const film = document.getElementById('film');
+  const video = document.getElementById('tessiv-film');
+  const showFilm = () => { film.hidden = false; };
+  const hideFilm = () => { film.hidden = true; };
+  video.addEventListener('loadeddata', showFilm);
+  video.addEventListener('error', hideFilm);
+  video.querySelector('source').addEventListener('error', hideFilm);
+  if (video.readyState >= 2 && !video.error) showFilm();
   fetch('release.json', {cache: 'no-cache'}).then(response => {
     if (!response.ok) throw new Error('Release unavailable');
     return response.json();

@@ -29,6 +29,11 @@ android {
             debuggable false
             matchingFallbacks = ['debug']
             signingConfig signingConfigs.debug
+            // Libraries fall back to their debug native builds, so the app's own C++ (libappmodules) must also be
+            // compiled without NDEBUG. React Native props have debug-only members; mixing the two layouts crashes
+            // Fabric at startup (seen as SIGSEGV in RNSBottomTabsProps on the test phone).
+            jniDebuggable true
+            externalNativeBuild { cmake { arguments '-DCMAKE_BUILD_TYPE=Debug' } }
         }
         release {
             // Intentionally unsigned; supply your own signing configuration before distribution.

@@ -1,0 +1,31 @@
+{
+  "title": "Tessiv",
+  "music": {
+    "file": "build/clean-soul.ogg",
+    "credit": "Music: “Clean Soul” by Kevin MacLeod (incompetech.com), licensed under CC BY 3.0 (creativecommons.org/licenses/by/3.0)."
+  },
+  "scenes": [
+    {"id": "intro", "kind": "logo", "eyebrow": "", "title": "Tessiv", "sub": "Your device, understood.",
+     "voice": "This is Tessiv. A calm, honest way to understand what is happening on your Android phone."},
+    {"id": "apps", "kind": "phone", "shot": "apps.png", "eyebrow": "APP AUDIT", "title": "Every app,\nexplained.", "sub": "Where it came from. What it asked for. What it was granted.",
+     "voice": "It audits every app you have installed. Where it came from, what it asked for, and what it was actually granted. Then it explains what deserves a second look, without crying malware."},
+    {"id": "device", "kind": "phone", "shot": "device.png", "eyebrow": "DEVICE CHECK", "title": "Trust,\nverified.", "sub": "Bootloader state, checked by the phone’s own secure hardware.",
+     "voice": "Device check reads your phone's real security posture. Screen lock, encryption, patch level and debugging. Even the bootloader, verified by the phone's own secure hardware."},
+    {"id": "privacy", "kind": "phone", "shot": "privacy.png", "eyebrow": "PRIVACY", "title": "Who can see\nwhat.", "sub": "Camera, microphone, location and twelve kinds of special access.",
+     "voice": "Privacy shows who can use your camera, microphone and location, and who holds powerful special access, like reading your notifications or drawing over other apps."},
+    {"id": "watch", "kind": "phone", "shot": "activity.png", "eyebrow": "BACKGROUND WATCH", "title": "Notice\nwhat changed.", "sub": "New apps, new permissions, new settings. Quietly recorded.",
+     "voice": "Turn on the background watch, and Tessiv quietly notices new apps, changed permissions and new device settings, and tells you exactly what changed."},
+    {"id": "dns", "kind": "phone", "shot": "network.png", "eyebrow": "DNS MONITOR", "title": "Every lookup,\nin the open.", "sub": "See where apps reach out. Refuse what you don’t want.",
+     "voice": "The DNS monitor shows which websites your apps reach out to, and lets you refuse the ones you do not want. It all happens on your phone."},
+    {"id": "cache", "kind": "phone", "shot": "cache.png", "eyebrow": "CACHE CLEANER", "title": "Space,\nreclaimed.", "sub": "Keep the apps you choose. Every megabyte measured.",
+     "voice": "Cache cleaner finds the space apps are hoarding, and clears it in a tap. Keep the apps you choose. Every megabyte freed is measured, not guessed."},
+    {"id": "status", "kind": "phone", "shot": "status.png", "eyebrow": "LIVE STATUS", "title": "Always\nin view.", "sub": "Memory. Storage. Heat. Battery.",
+     "voice": "Live status keeps memory, storage, heat and battery in view, updated as you watch."},
+    {"id": "ai", "kind": "phone", "shot": "ai.png", "eyebrow": "AI SECURITY ANALYST", "title": "An analyst\nthat lives on\nyour phone.", "sub": "Runs entirely on-device. Tessiv’s rules still decide.",
+     "voice": "And when you want it explained, Tessiv's AI security analyst runs entirely on your phone. Ask it anything. It explains the findings in plain language, while Tessiv's own rules decide what is risky."},
+    {"id": "principles", "kind": "words", "eyebrow": "PRIVATE BY DESIGN", "title": "No account.\nNo ads.\nNo analytics.", "sub": "Your data stays on your device.",
+     "voice": "No account. No ads. No analytics. Your data never leaves your device."},
+    {"id": "outro", "kind": "logo", "eyebrow": "", "title": "Tessiv", "sub": "Your device, understood.", "credit": true,
+     "voice": "Tessiv. Your device, understood."}
+  ]
+}

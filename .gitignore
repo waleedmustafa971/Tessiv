@@ -25,3 +25,9 @@ landing/preview-*.png
 landing/.sites-runtime/
 landing/.git/
 landing/.browser-preview/
+# Product film: regenerable intermediates, downloaded voice/music, and raw device screenshots
+media/film/out/
+media/film/voice/
+media/film/voices/
+media/film/build/
+media/film/shots/

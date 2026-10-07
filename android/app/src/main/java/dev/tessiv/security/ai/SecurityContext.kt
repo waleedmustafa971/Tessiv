@@ -52,8 +52,14 @@ class SecurityContext(private val context: Context) {
 
     private fun overview(): JSONObject {
         val counts = ranked().groupingBy { it.second }.eachCount()
-        return JSONObject().put("appsAnalyzed", counts.values.sum()).put("priorityCounts", JSONObject(counts as Map<*, *>))
-            .put("lastScan", db.setting("lastScan", "").ifEmpty { "never" })
+        fun n(level: String) = counts[level] ?: 0
+        // Explicit names: small models misread bare level tables and raw epoch timestamps.
+        val last = db.setting("lastScan", "").toLongOrNull()
+        return JSONObject().put("appsAnalyzed", counts.values.sum())
+            .put("appsNeedingReview", n("CRITICAL_REVIEW") + n("HIGH_REVIEW") + n("MODERATE_REVIEW"))
+            .put("appsNeedingReviewByPriority", JSONObject().put("critical", n("CRITICAL_REVIEW")).put("high", n("HIGH_REVIEW")).put("moderate", n("MODERATE_REVIEW")))
+            .put("appsWithInformationalSignalsOnly", n("INFORMATIONAL")).put("appsWithNoFindings", n("NO_FINDINGS")).put("appsTrustedByUser", n("TRUSTED_BY_USER"))
+            .put("lastAudit", if (last == null) "never" else java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(last)))
     }
 
     private fun uploaders(): JSONArray {

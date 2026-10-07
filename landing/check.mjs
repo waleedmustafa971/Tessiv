@@ -2,12 +2,32 @@ import assert from 'node:assert/strict';
 import {readFileSync, existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
+import {runInNewContext} from 'node:vm';
 const root=resolve(import.meta.dirname,'dist');
 const html=readFileSync(resolve(root,'index.html'),'utf8');
 for(const path of ['styles.css','app.js','logo.svg','release.json']) assert(existsSync(resolve(root,path)),path);
-for(const id of ['main','features','principles','download']) assert(html.includes(`id="${id}"`));
+for(const id of ['main','features','principles','download','film','app-audit','device-check','special-access','background-watch','dns-monitor','network-insight','cache-cleaner','live-status','ai-analyst','local-record']) assert(html.includes(`id="${id}"`));
 assert(html.includes('Illustrative interface'));
-assert(html.includes('not included in the current release'));
+for (const phrase of ['connection-level firewall', 'Play Protect', 'app-private storage', 'Gemma 4 E2B', 'Gemma 3 1B', 'App data is never cleared', '12 access types']) assert(html.includes(phrase), phrase);
+assert(!/(?:src|href)="https?:\/\//.test(html), 'No external website assets');
+assert(html.includes('aria-disabled="true" tabindex="-1"'));
+assert.match(html, /<section class="film"[^>]* hidden>/);
+assert.match(html, /<video[^>]*poster="media\/tessiv-film-poster.jpg"[^>]*controls playsinline/);
+assert.match(html, /<track[^>]*src="media\/tessiv-film.vtt"[^>]*kind="captions" srclang="en"[^>]*>/);
+assert(!/<track[^>]*default/.test(html), "film captions are burned in; the VTT track must not also show by default");
+assert(html.includes('src="media/tessiv-film.mp4"'));
+const script=readFileSync(resolve(root,'app.js'),'utf8');
+// Missing media stays hidden; loaded media appears; either error hides it again.
+for (const readyState of [0, 2]) {
+  const listeners={}; const sourceListeners={}; const film={hidden:true};
+  const video={readyState,error:null,addEventListener:(event,handler)=>listeners[event]=handler,querySelector:()=>({addEventListener:(event,handler)=>sourceListeners[event]=handler})};
+  runInNewContext(script, {window:{matchMedia:()=>({matches:true})},document:{getElementById:id=>id==='film'?film:video},fetch:()=>Promise.resolve({ok:true,json:()=>Promise.resolve({verified:false})})});
+  assert.equal(film.hidden, readyState < 2);
+  listeners.loadeddata(); assert.equal(film.hidden,false);
+  listeners.error(); assert.equal(film.hidden,true);
+  listeners.loadeddata(); sourceListeners.error(); assert.equal(film.hidden,true);
+}
 const release=JSON.parse(readFileSync(resolve(root,'release.json'),'utf8'));
+assert.deepEqual(release,{version:'0.1.0',verified:false}, 'Download must remain disabled');
 if(release.verified){const apk=readFileSync(resolve(root,release.file));assert.equal(apk.length,release.bytes);assert.equal(createHash('sha256').update(apk).digest('hex'),release.sha256);}
 console.log('Landing assets, navigation, honest capability copy, and release integrity passed.');

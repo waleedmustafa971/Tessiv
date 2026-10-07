@@ -331,3 +331,13 @@ Apache License 2.0. Copyright The LiteRT-LM Authors. https://github.com/google-a
 ## Gemma 3 1B Instruct (not bundled)
 
 The model is not distributed with Tessiv. Users download it from https://huggingface.co/litert-community/Gemma3-1B-IT under Google's Gemma Terms of Use (https://ai.google.dev/gemma/terms), which they accept on Hugging Face.
+
+## Gemma 4 E2B Instruct (not bundled)
+
+The model is not distributed with Tessiv. Users may download it from https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm under the Apache License 2.0; no account is needed. Tessiv checks its size and SHA-256 after download.
+
+## Product film assets (landing/dist/media)
+
+- Music: “Clean Soul” by Kevin MacLeod (incompetech.com), licensed under Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/). Source: https://commons.wikimedia.org/wiki/File:Clean_Soul_(ISRC_USUAN1100198).ogg, file https://upload.wikimedia.org/wikipedia/commons/4/43/Kevin_MacLeod_-_Clean_Soul.ogg (recording, trimmed, level-adjusted, faded and ducked under narration). The credit also appears on the film's last scene.
+- Narration: synthesized offline with Piper (https://github.com/OHF-Voice/piper1-gpl, GPL-3.0; used only as a tool, not distributed) using the `en_US-ljspeech-medium` voice (https://huggingface.co/rhasspy/piper-voices), trained on the public-domain LJ Speech dataset (https://keithito.com/LJ-Speech-Dataset/).
+- Fonts rendered into the film frames are Windows Segoe UI system fonts; no font files are distributed.

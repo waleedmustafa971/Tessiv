@@ -185,6 +185,21 @@ object FindingFacts {
 
 /** Condenses many timeline events into counts and a few notable lines, so raw history is never sent wholesale. */
 object EventDigest {
+    private val changeKinds = listOf(
+        "appsFirstSeen" to listOf("Application first observed"), "appsUpdated" to listOf("Application update observed"),
+        "appsRemoved" to listOf("Application removal observed"), "permissionChanges" to listOf("Permission state changed"),
+        "specialAccessChanges" to listOf("Special access changed", "Accessibility service state changed", "Device administrator state changed"),
+        "signingChanges" to listOf("Signing metadata changed"), "deviceSettingChanges" to listOf("Device check changed"),
+        "dnsRuleChanges" to listOf("DNS rule added", "DNS rule removed"), "cacheCleans" to listOf("App cache cleared", "Automatic cache clean"),
+    )
+
+    /** Deterministic counts the model must not have to infer from wording. */
+    fun changeCounts(events: List<JSONObject>): JSONObject {
+        val out = JSONObject()
+        for ((key, prefixes) in changeKinds) out.put(key, events.count { e -> prefixes.any { e.optString("title").startsWith(it) } })
+        return out
+    }
+
     fun build(events: JSONArray, since: Long, maxNotable: Int = 12): JSONObject {
         val inWindow = (0 until events.length()).map { events.getJSONObject(it) }.filter { it.optLong("time") >= since }
         val byTitle = inWindow.groupingBy { it.optString("title") }.eachCount()
@@ -192,6 +207,7 @@ object EventDigest {
             .filter { it.optString("title") !in setOf("Application scan completed", "Background check completed") }
             .take(maxNotable)
         return JSONObject().put("events", inWindow.size).put("warnings", inWindow.count { it.optString("severity") in setOf("warning", "danger") })
+            .put("changes", changeCounts(inWindow))
             .put("countsByType", JSONObject(byTitle.entries.sortedByDescending { it.value }.take(12).associate { Sanitizer.label(it.key) to it.value }))
             .put("notable", JSONArray(notable.map { JSONObject().put("type", Sanitizer.label(it.optString("title"))).put("severity", it.optString("severity")).put("detail", Sanitizer.text(it.optString("detail"), 160)) }))
     }

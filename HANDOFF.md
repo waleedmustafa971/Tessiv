@@ -1,8 +1,23 @@
 # Tessiv agent handoff
 
-Updated: 2026-10-07, Asia/Dubai. Read this first, then `AGENTS.md`, `ROADMAP.md`, and the latest entries in `PROGRESS.md`. Historical failures in the progress log are not necessarily current blockers.
+Updated: 2026-10-08, Asia/Dubai. Read this first, then `AGENTS.md`, `ROADMAP.md`, and the latest entries in `PROGRESS.md`. Historical failures in the progress log are not necessarily current blockers.
 
-## Immediate state
+## Current state (2026-10-08) - supersedes older sections below
+
+- `main` holds every feature through the optional on-device AI analyst with Gemma 3 1B (gated) and Gemma 4 E2B (ungated) options, plus the 2026-10-08 work: the standalone startup fix, AI fact fixes, Codex's landing update and the product film. See the newest `PROGRESS.md` entry.
+- **The standalone APK works without Metro.** Build: `scripts/build-standalone.ps1 -SkipLint`. It is debug-signed; there is still no release signing. The "Standalone execution is still missing" note further down is outdated.
+- Test phone in use: Xiaomi M2004J19C, Android 10 / MIUI 12, about 3.7 GB RAM. The standalone build from 2026-10-08 00:36 is installed. The earlier Android 15 phone (24117RN76G) is not connected.
+- **Still pending:**
+  - Real Gemma inference: Gemma 4 E2B needs a phone with 6 GB or more of RAM, such as the Android 15 phone; Gemma 3 1B needs the user to sign in to Hugging Face themselves. Never type the user's password.
+  - Answer quality with a real model.
+  - Android 11+ clean-all dialog.
+  - Release signing.
+  - Public hosting of the landing page.
+  - Its download stays disabled.
+- Film: `media/film/README.md` covers the inputs and how to re-render. Before re-rendering, recapture the screenshots, which are gitignored.
+- Codex: `codex exec -s workspace-write -C <dir> -o <file> - < brief.md` (the brief must go through stdin; the PowerShell shim breaks quoted prompts). Review its output for encoding damage.
+
+## Immediate state (2026-10-07)
 
 - Workspace: `D:\React Projects\New folder`, Windows PowerShell.
 - Repository: https://github.com/waleedmustafa971/Tessiv ; `origin` points to its `.git` URL; branch `main`.
