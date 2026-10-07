@@ -137,3 +137,12 @@ Status: standard-mode source implemented with local checks; acceptance criteria 
 - Ran real audit and inspected updated Home: 491 analyzed; critical 0, high 0, moderate 12, informational 109, trusted 0, no rule findings 370. Informational app detail rendering observed. No malware/safety verdict inferred.
 - Force-stop/relaunch started a new JS process. An initial failed UI dump would have left stale contents, so its apparent persistence result was discarded. Later fresh dumps showed other navigation screens; a complete current-build Home persistence test is not claimed. Earlier APK persistence tests and new unit tests remain valid only within their stated scopes.
 - Current uncommitted changes and handoff files still need Git commit/push from an environment permitting .git writes. Remote HEAD/private visibility are not newly verified.
+
+## Landing page work - 2026-10-07
+
+- Implemented landing/dist: responsive editorial design, Tessiv SVG branding, labeled illustrative privacy interface, scroll reveals, reduced-motion support, keyboard navigation, actual current features, local-processing principles, version/compatibility, honest roadmap, and FAQ.
+- JS syntax, local assets/content/navigation checks, main TypeScript check, PowerShell parsing, and local HTTP 200 passed. Playwright and direct Chrome launch were blocked by WinError 5 IPC access. Responsive browser tests remain pending.
+- Sites project registered once; ID persisted in landing/.openai/hosting.json. Publication workflow returned Unable to prepare the Site. No public deployment, source push, or successful browser rendering is claimed.
+- Added non-debuggable standalone build variant and explicit BuildConfig.DEBUG ReactHost developer support. Added scripts/build-standalone.ps1 and landing/prepare-download.ps1 to verify bundled JS, ARM64 Hermes, signature, and actual SHA-256 before enabling download.
+- Offline assembleStandalone and packageStandalone failed: uncached com.android.tools.lint:lint-gradle:31.12.0. No standalone APK generated. No USB device connected. Download remains explicitly unavailable pending a valid bundled build.
+- Follow landing/README.md for preview/build/check/resume commands. Native compilation, standalone phone launch, public delivery, hosting APK size limits, and visual browser QA remain outstanding.

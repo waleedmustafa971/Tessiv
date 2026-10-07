@@ -24,6 +24,12 @@ android {
     }
     buildTypes {
         debug { signingConfig signingConfigs.debug }
+        standalone {
+            initWith debug
+            debuggable false
+            matchingFallbacks = ['debug']
+            signingConfig signingConfigs.debug
+        }
         release {
             // Intentionally unsigned; supply your own signing configuration before distribution.
             minifyEnabled true

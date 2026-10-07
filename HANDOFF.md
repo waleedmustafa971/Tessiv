@@ -148,3 +148,7 @@ Do not run a competing Gradle build while the user/external terminal builds. Fir
 After appropriate verification and review, commit/push relevant source/docs with the user's existing authorization. Verify the push/remote HEAD and private visibility when access works. `.gitignore` excludes builds/caches, device screenshots/logs, environment files and all signing keys. A cloned checkout needs its own standard debug keystore (documented in `DEVELOPMENT.md`); never publish the local key.
 
 Update `PROGRESS.md`, `TESTING.md` and this handoff as blockers clear. Record what actually passed, distinguish fixture tests from phone tests, and never mark VPN/firewall/protection active solely because an interface or UI control exists.
+
+## Landing page continuation (2026-10-07)
+
+The user requested a public professional marketing/download page. Its source is in landing/. Read landing/README.md for current verification, exact commands, and blockers. A Sites project ID is already persisted; do not register again. Publishing attempt failed during source preparation, so no live URL exists. The page intentionally disables download until a bundled APK is verified. Standalone Android build config has changed but full native build is blocked by uncached lint dependencies in this network-restricted session. Build outside this restricted session with scripts/build-standalone.ps1, test without Metro on a physical phone, and then finish public hosting. Keep the Tessiv source repository private. Browser QA also remains pending due to Windows IPC access restrictions.

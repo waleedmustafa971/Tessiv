@@ -1,0 +1,21 @@
+(() => {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduced && 'IntersectionObserver' in window) {
+    document.documentElement.classList.add('js');
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (entry.isIntersecting) { entry.target.classList.add('visible'); observer.unobserve(entry.target); }
+    }), {threshold: 0.08});
+    document.querySelectorAll('.reveal').forEach(element => observer.observe(element));
+  }
+  fetch('release.json', {cache: 'no-cache'}).then(response => {
+    if (!response.ok) throw new Error('Release unavailable');
+    return response.json();
+  }).then(release => {
+    if (!release.verified || !/^downloads\/[a-z0-9.-]+\.apk$/.test(release.file) || !/^[a-f0-9]{64}$/.test(release.sha256)) return;
+    const link = document.getElementById('apk-download');
+    link.href = release.file; link.download = release.file.split('/').pop();
+    link.classList.remove('disabled'); link.removeAttribute('aria-disabled'); link.removeAttribute('tabindex');
+    document.getElementById('download-status').textContent = 'Self-contained preview. No Metro or development server required. ' + (release.bytes / 1048576).toFixed(1) + ' MB download.';
+    document.getElementById('apk-integrity').textContent = 'SHA-256: ' + release.sha256;
+  }).catch(() => {});
+})();

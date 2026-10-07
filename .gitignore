@@ -20,3 +20,8 @@ android/android/
 *.jks
 *.p12
 *.pfx
+landing/dist/downloads/
+landing/preview-*.png
+landing/.sites-runtime/
+landing/.git/
+landing/.browser-preview/
