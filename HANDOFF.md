@@ -11,7 +11,11 @@ Updated: 2026-10-07, Asia/Dubai. Read this first, then `AGENTS.md`, `ROADMAP.md`
 - Git writes and network access worked in the 2026-10-07 Claude Code session; the `.git/index.lock` issue did not recur. Do not reset/clean/reinitialize the project or run React Native init over it.
 - User gave standing authorization to commit/push relevant Tessiv changes without further confirmation. See `AGENTS.md`. Keep the repository private; no force push or unrelated changes.
 
-## Latest increment: built, NOT yet device-tested (2026-10-07)
+## Newest increment: cache cleaner and live dashboard (2026-10-07)
+
+Installed on the phone over USB. Live status and cache measurement were verified there (see PROGRESS.md). Still pending on the phone: whether Android's clean-all dialog now opens with the shared-identity fix (it was closing silently), one guided clean of a few selected apps, and the measured "freed" amounts. Do not confirm the clean-all dialog without the user's consent; it clears every app's cache.
+
+## Earlier increment: device check, special access, watch, DNS monitor (2026-10-07)
 
 Device check, special access audit, background watch and the DNS monitor are implemented and pass every local test (14 Node, 29 Kotlin JVM, 5 UI, TypeScript). Gradle arm64 `assembleDebug` succeeded: APK 62,050,541 bytes, SHA-256 `6e2c7d0657cd531768741a91a6042129219f1cb453aa0dca1f768fa43dbd7a98`. **No phone was connected, so this APK has not been installed.** The phone still runs the earlier build described below. First steps on resume:
 

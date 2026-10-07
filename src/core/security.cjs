@@ -111,6 +111,47 @@ function formatRate(bytesPerSecond) {
   if (bytesPerSecond === null || bytesPerSecond === undefined) return '—';
   return `${formatBytes(Math.round(bytesPerSecond))}/s`;
 }
+const HEAT_LABELS = { normal: 'Normal', warm: 'Warm', hot: 'Hot', very_hot: 'Very hot', unknown: 'Unavailable' };
+const HEAT_ORDER = ['normal', 'warm', 'hot', 'very_hot'];
+/**
+ * Combines Android's thermal status (PowerManager, 0 = none .. 6 = shutdown) with battery temperature and
+ * reports the worse of the two. Battery temperature is the only temperature Android exposes to ordinary apps.
+ */
+function heatLevel({ temperature, thermalStatus } = {}) {
+  const levels = [];
+  if (Number.isInteger(thermalStatus) && thermalStatus >= 0)
+    levels.push(thermalStatus === 0 ? 'normal' : thermalStatus === 1 ? 'warm' : thermalStatus === 2 ? 'hot' : 'very_hot');
+  if (typeof temperature === 'number' && Number.isFinite(temperature))
+    levels.push(temperature < 38 ? 'normal' : temperature < 42 ? 'warm' : temperature < 46 ? 'hot' : 'very_hot');
+  if (!levels.length) return 'unknown';
+  return levels.reduce((a, b) => (HEAT_ORDER.indexOf(b) > HEAT_ORDER.indexOf(a) ? b : a));
+}
+/** Used share of a capacity; null when either figure is missing or inconsistent. */
+function usage(total, free) {
+  if (!Number.isFinite(total) || !Number.isFinite(free) || total <= 0 || free < 0 || free > total) return null;
+  return { used: total - free, percent: Math.round(((total - free) / total) * 100) };
+}
+/** Comma-separated package list from settings, ignoring blanks and duplicates. */
+function parseKeep(value) {
+  return [...new Set(String(value || '').split(',').map(x => x.trim()).filter(Boolean))];
+}
+function serializeKeep(packages) {
+  return [...new Set(packages)].sort().join(',');
+}
+/**
+ * Android's one-tap dialog always clears every app, so it is only used when nothing is kept.
+ * Keeping any app switches to a guided clean of just the selected apps.
+ */
+function cachePlan(apps, keep) {
+  const kept = new Set(keep);
+  const selected = apps.filter(a => !kept.has(a.packageName));
+  return {
+    selected,
+    keptCount: apps.length - selected.length,
+    bytes: selected.reduce((n, a) => n + a.cache, 0),
+    mode: selected.length === 0 ? 'none' : selected.length === apps.length ? 'all' : 'guided',
+  };
+}
 function eventMatches(event, filter) {
   if (filter === 'all') return true;
   if (filter === 'critical') return event.severity === 'danger';
@@ -170,6 +211,12 @@ function aggregateTraffic(samples) {
   return { uploaded, downloaded };
 }
 module.exports = {
+  parseKeep,
+  serializeKeep,
+  cachePlan,
+  HEAT_LABELS,
+  heatLevel,
+  usage,
   ACCESS_TYPES,
   accessState,
   accessCounts,

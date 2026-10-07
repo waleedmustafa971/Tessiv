@@ -12,6 +12,7 @@ import {
 } from '../../src/components/ui';
 import Network from '../../src/screens/Network';
 import Home from '../../src/screens/Home';
+import CacheCleaner from '../../src/screens/CacheCleaner';
 import NativeSecurity from '../../specs/NativeSecurity';
 describe('real UI components with test-only native fixtures', () => {
   test('network screen states DNS-only coverage and starts the monitor through the bridge', async () => {
@@ -67,6 +68,107 @@ describe('real UI components with test-only native fixtures', () => {
     });
     expect(NativeSecurity.startDnsMonitor).toHaveBeenCalledTimes(1);
     (NativeSecurity.networkStatus as jest.Mock).mockImplementation(async () => JSON.stringify(status));
+    await act(async () => {
+      tree!.unmount();
+    });
+  });
+  test('dashboard shows live readings from the native bridge', async () => {
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SecurityProvider>
+          <Home />
+        </SecurityProvider>,
+      );
+    });
+    const text = JSON.stringify(tree!.toJSON());
+    expect(text).toContain('75% used');
+    expect(text).toContain('60% used');
+    expect(text).toContain('Battery 33.5');
+    expect(text).toContain('Clean Cache');
+    await act(async () => {
+      tree!.unmount();
+    });
+  });
+  test('cache cleaner shows measured total and explains All files access before cleaning', async () => {
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SecurityProvider>
+          <CacheCleaner />
+        </SecurityProvider>,
+      );
+    });
+    expect(JSON.stringify(tree!.toJSON())).toContain('1.5 GB');
+    const clean = tree!.root.findAllByType(Button).find((b) => b.props.title === 'Clean all 1.5 GB')!;
+    await act(async () => {
+      clean.props.onPress();
+    });
+    expect(NativeSecurity.clearAppCache).toHaveBeenCalledTimes(1);
+    const open = tree!.root.findAllByType(Button).find((b) => b.props.title === 'Open settings')!;
+    await act(async () => {
+      open.props.onPress();
+    });
+    expect(NativeSecurity.openSettings).toHaveBeenCalledWith('all_files_self');
+    await act(async () => {
+      tree!.unmount();
+    });
+  });
+  test('cache selection switches between one-tap, guided and nothing to clean', async () => {
+    (NativeSecurity.cacheScan as jest.Mock).mockImplementationOnce(async () =>
+      JSON.stringify({
+        usageAccess: true, canClean: true, allFilesAccess: true, available: true, time: 1, total: 3072,
+        appsWithCache: 2, appsScanned: 2, unreadable: 0,
+        apps: [
+          { packageName: 'big.app', name: 'Big', cache: 2048, system: false },
+          { packageName: 'small.app', name: 'Small', cache: 1024, system: false },
+        ],
+      }),
+    );
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SecurityProvider>
+          <CacheCleaner />
+        </SecurityProvider>,
+      );
+    });
+    const titles = () => tree!.root.findAllByType(Button).map((b) => b.props.title);
+    expect(titles()).toContain('Clean all 3.0 KB');
+    const big = tree!.root.findAll((n) => n.props.accessibilityRole === 'checkbox' && n.props.accessibilityLabel?.startsWith('Big'))[0];
+    await act(async () => {
+      big.props.onPress();
+    });
+    expect(NativeSecurity.setSetting).toHaveBeenCalledWith('cacheKeep', 'big.app');
+    expect(titles()).toContain('Clean 1 selected · 1.0 KB');
+    const none = tree!.root.findAllByType(Button).find((b) => b.props.title === 'Select none')!;
+    await act(async () => {
+      none.props.onPress();
+    });
+    expect(tree!.root.findAllByType(Button).find((b) => b.props.title === 'Select apps to clean')!.props.disabled).toBe(true);
+    await act(async () => {
+      tree!.root.findAllByType(Button).find((b) => b.props.title === 'Select all')!.props.onPress();
+    });
+    expect(titles()).toContain('Clean all 3.0 KB');
+    await act(async () => {
+      tree!.unmount();
+    });
+  });
+  test('cache cleaner asks for usage access instead of guessing sizes', async () => {
+    (NativeSecurity.cacheScan as jest.Mock).mockImplementationOnce(async () =>
+      JSON.stringify({ usageAccess: false, canClean: true, allFilesAccess: false, available: false }),
+    );
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SecurityProvider>
+          <CacheCleaner />
+        </SecurityProvider>,
+      );
+    });
+    const text = JSON.stringify(tree!.toJSON());
+    expect(text).toContain('Usage access');
+    expect(text).not.toContain('GB');
     await act(async () => {
       tree!.unmount();
     });

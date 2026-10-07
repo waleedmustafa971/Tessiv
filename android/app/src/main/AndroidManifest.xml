@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Per-app data usage. Only effective after the user grants Usage access in Android Settings. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <!-- Android 11+ only lets apps holding All files access open the system "clear all app cache" dialog.
+         Granted by the user in Settings; Tessiv does not use it to read or change shared files. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <application android:name=".MainApplication" android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="false" android:usesCleartextTraffic="false"

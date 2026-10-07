@@ -60,6 +60,35 @@ jest.mock('../../specs/NativeSecurity', () => ({
     setNetworkRule: jest.fn(async () => {}),
     startDnsMonitor: jest.fn(async () => 'started'),
     stopDnsMonitor: jest.fn(async () => {}),
+    deviceVitals: jest.fn(async () =>
+      JSON.stringify({
+        time: 0,
+        uptime: 0,
+        memory: { total: 8000, available: 2000, low: false },
+        storage: { total: 1000, free: 400 },
+        battery: { level: 80, temperature: 33.5, charging: false, plugged: false },
+        thermalStatus: 0,
+        thermalHeadroom: null,
+        powerSave: false,
+        traffic: { time: 0, rx: null, tx: null, mobileRx: null, mobileTx: null },
+      }),
+    ),
+    cacheScan: jest.fn(async () =>
+      JSON.stringify({
+        usageAccess: true,
+        canClean: true,
+        allFilesAccess: false,
+        available: true,
+        time: 1,
+        total: 1610612736,
+        appsWithCache: 2,
+        appsScanned: 10,
+        unreadable: 0,
+        apps: [{ packageName: 'fixture.app', name: 'Fixture', cache: 1073741824, system: false }],
+      }),
+    ),
+    clearAppCache: jest.fn(async () => JSON.stringify({ result: 'needs_permission' })),
+    appCache: jest.fn(async () => JSON.stringify({ packageName: 'fixture.app', cache: 0 })),
   },
 }));
 jest.mock('@react-navigation/native', () => ({

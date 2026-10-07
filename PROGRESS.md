@@ -190,3 +190,23 @@ Status: standard-mode source implemented with local checks; acceptance criteria 
   - Usage access flow and NetworkStatsManager totals.
   - JobScheduler timing under HyperOS; notifications.
   - Battery and network-change behaviour while the monitor runs.
+
+## Cache cleaner and live dashboard - 2026-10-07
+
+- The user ran the HANDOFF update and the commit/push of the previous increment (`019ba66`); `origin/main` matched it.
+- **Live status on Home** (`device/Vitals.kt`, Meter component), refreshed every 2 seconds only while Home is visible:
+  - RAM used/total and Android's low-memory flag (ActivityManager.MemoryInfo).
+  - Internal storage (StorageStatsManager, marketed capacity).
+  - Heat: battery temperature plus PowerManager thermal status and headroom; `heatLevel` reports the worse of the two.
+  - Battery level, charging state and battery saver.
+  - Live download/upload rates.
+  - CPU temperature and CPU load are not readable by ordinary apps and are not shown.
+  - **Verified on the Xiaomi (Android 15):** 60% RAM (4.5 of 7.5 GB), 57% storage (103.6 GB free of 238.4 GB), Normal heat at 32.0 °C with thermal status None.
+- **Cache cleaner** (`device/CacheCleaner.kt`, CacheCleaner screen, Home card):
+  - Measures cache with StorageStatsManager after the user grants Usage access. Per-app queries run on 4 threads, and overlapping measurements are shared.
+  - **Verified on the phone:** 8.3 GB of cache in 264 of 491 apps (largest: Play Store 1.8 GB, Chrome 1.7 GB, Facebook 824.9 MB). Tapping an app opened its HyperOS App info page.
+  - Every listed app has a checkbox, plus Select all / Select none. Unticked apps are remembered in the `cacheKeep` setting.
+  - With nothing kept, "Clean all" uses Android's `StorageManager.ACTION_CLEAR_APP_CACHE` dialog. Android lets an app open it only with All files access, which the UI requests with an explanation. The amount freed is measured before and after; it is not estimated.
+  - Android has no public API for clearing only some apps' caches, so keeping any app switches to a guided clean. Tessiv opens each selected app's page in turn, measures that app when the user returns, and totals the bytes freed. No accessibility automation is used.
+- **Device finding:** on this HyperOS build, Android's `CacheClearingActivity` (MediaProvider module 371513040) closed about 40 ms after launch, without a dialog and without logging. Reading the AOSP source showed the only silent exit is a missing calling package. Tessiv now launches it with `ActivityOptions.setShareIdentityEnabled(true)` on Android 14+. A close faster than 700 ms is reported as "refused", and the UI offers the guided clean instead. **Whether the identity fix makes the dialog appear has not been confirmed on the phone yet:** the user was using the phone, so automated testing stopped. A screenshot accidentally captured during that test was deleted.
+- Tests: TypeScript passed; 17 Node tests (heat, capacity, keep-list and plan logic), 29 Kotlin JVM tests and 9 UI tests (live readings, measured total, All files access explanation, usage-access gate, select all/none and mode switching) passed. Gradle arm64 debug build succeeded and was installed by USB.

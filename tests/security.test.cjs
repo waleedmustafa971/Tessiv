@@ -47,3 +47,29 @@ test('traffic rates require valid monotonic counters',()=>{
  assert.equal(trafficRate({time:5,rx:1},{time:5,rx:2},'rx'),null);
  assert.equal(formatRate(null),'—');assert.equal(formatRate(2048),'2.0 KB/s');
 });
+
+test('heat combines thermal status and battery temperature, preferring the worse reading',()=>{
+ const {heatLevel}=require('../src/core/security.cjs');
+ assert.equal(heatLevel({}),'unknown');assert.equal(heatLevel(),'unknown');
+ assert.equal(heatLevel({temperature:31.5}),'normal');assert.equal(heatLevel({temperature:40}),'warm');
+ assert.equal(heatLevel({temperature:44}),'hot');assert.equal(heatLevel({temperature:47}),'very_hot');
+ assert.equal(heatLevel({thermalStatus:0}),'normal');assert.equal(heatLevel({thermalStatus:2}),'hot');assert.equal(heatLevel({thermalStatus:5}),'very_hot');
+ assert.equal(heatLevel({temperature:30,thermalStatus:3}),'very_hot');assert.equal(heatLevel({temperature:43,thermalStatus:0}),'hot');
+ assert.equal(heatLevel({temperature:NaN,thermalStatus:-1}),'unknown');
+});
+test('capacity usage rejects missing or inconsistent figures',()=>{
+ const {usage}=require('../src/core/security.cjs');
+ assert.deepEqual(usage(1000,250),{used:750,percent:75});
+ for(const [t,f] of [[0,0],[100,200],[100,-1],[NaN,1],[100,undefined]])assert.equal(usage(t,f),null);
+});
+
+test('cache plan uses the all-apps dialog only when nothing is kept',()=>{
+ const {cachePlan,parseKeep,serializeKeep}=require('../src/core/security.cjs');
+ const apps=[{packageName:'a.one',cache:100},{packageName:'b.two',cache:50},{packageName:'c.three',cache:25}];
+ assert.deepEqual(parseKeep(''),[]);assert.deepEqual(parseKeep('b.two, a.one,b.two,'),['b.two','a.one']);
+ assert.equal(serializeKeep(['b.two','a.one','b.two']),'a.one,b.two');
+ const all=cachePlan(apps,[]);assert.equal(all.mode,'all');assert.equal(all.bytes,175);assert.equal(all.keptCount,0);
+ const some=cachePlan(apps,['a.one']);assert.equal(some.mode,'guided');assert.equal(some.bytes,75);assert.deepEqual(some.selected.map(a=>a.packageName),['b.two','c.three']);
+ assert.equal(cachePlan(apps,apps.map(a=>a.packageName)).mode,'none');
+ assert.equal(cachePlan(apps,['not.listed']).mode,'all');
+});

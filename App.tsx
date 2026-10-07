@@ -29,6 +29,7 @@ import Settings, { Licenses } from './src/screens/Settings';
 import Storage from './src/screens/Storage';
 import Onboarding from './src/screens/Onboarding';
 import DeviceCheck from './src/screens/DeviceCheck';
+import CacheCleaner from './src/screens/CacheCleaner';
 const Tabs = createBottomTabNavigator();
 const Stack = createNativeStackNavigator<Routes>();
 function TabScreens() {
@@ -167,6 +168,11 @@ function Application() {
             name="DeviceCheck"
             component={DeviceCheck}
             options={{ title: 'Device check' }}
+          />
+          <Stack.Screen
+            name="CacheCleaner"
+            component={CacheCleaner}
+            options={{ title: 'Clean cache' }}
           />
           <Stack.Screen
             name="Licenses"

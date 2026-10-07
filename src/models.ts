@@ -144,6 +144,36 @@ export type StorageFile = {
   duplicate: boolean;
   apk: boolean;
 };
+export type Vitals = {
+  time: number;
+  uptime: number;
+  memory: { total: number; available: number; low: boolean } | null;
+  storage: { total: number; free: number } | null;
+  battery: { level: number | null; temperature: number | null; charging: boolean; plugged: boolean } | null;
+  thermalStatus: number | null;
+  thermalHeadroom: number | null;
+  powerSave: boolean;
+  traffic: TrafficSnapshot;
+};
+export type CacheApp = { packageName: string; name: string; cache: number; system: boolean };
+export type CacheScan = {
+  usageAccess: boolean;
+  canClean: boolean;
+  allFilesAccess: boolean;
+  available: boolean;
+  time?: number;
+  total?: number;
+  appsWithCache?: number;
+  appsScanned?: number;
+  unreadable?: number;
+  apps?: CacheApp[];
+};
+export type CacheClearResult = {
+  result: 'cleared' | 'cancelled' | 'refused' | 'needs_permission' | 'unsupported';
+  before?: number | null;
+  after?: number | null;
+  freed?: number | null;
+};
 export type Routes = {
   Main: undefined;
   Settings: undefined;
@@ -152,4 +182,5 @@ export type Routes = {
   EventDetails: { id: string };
   Licenses: undefined;
   DeviceCheck: undefined;
+  CacheCleaner: undefined;
 };

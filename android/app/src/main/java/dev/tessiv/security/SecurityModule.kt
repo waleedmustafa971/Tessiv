@@ -15,7 +15,9 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.annotations.ReactModule
 import dev.tessiv.security.data.SecurityDatabase
+import dev.tessiv.security.device.CacheCleaner
 import dev.tessiv.security.device.DeviceIntegrity
+import dev.tessiv.security.device.Vitals
 import dev.tessiv.security.engine.AppScanner
 import dev.tessiv.security.engine.Dns
 import dev.tessiv.security.network.DnsVpnService
@@ -40,6 +42,8 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
     private val storage=StorageAccess(context)
     private var pending: Promise?=null
     private var pendingRequest=0
+    private var cacheBefore: Long?=null
+    private var pendingStarted=0L
     init { context.addActivityEventListener(this) }
     override fun getName()="Security"
     private fun run(promise: Promise, block: () -> Any?) = submit(executor,promise,block)
@@ -60,6 +64,8 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
             "theme" -> value in setOf("system","light","dark")
             "retention" -> value in setOf("1","7","30","90")
             "backgroundWatch" -> value in Watch.intervals
+            // Packages the user keeps out of cache cleaning, comma separated.
+            "cacheKeep" -> value.length<=40000 && (value.isEmpty() || value.split(',').all { it.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) })
             "onboarded","reducedMotion","notifyApplications","notifyChanges","quietHours" -> value in setOf("true","false")
             else -> false
         })
@@ -103,6 +109,8 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
                     target=="write_settings" -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
                     target=="all_files" && Build.VERSION.SDK_INT>=30 -> Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
                     target=="location" -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                    target=="storage" -> Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+                    target=="all_files_self" && Build.VERSION.SDK_INT>=30 -> Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+context.packageName))
                     else -> throw IllegalArgumentException("Unknown destination")
                 }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 if(intent.resolveActivity(context.packageManager)!=null) context.startActivity(intent)
@@ -140,12 +148,30 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
         }
     }
     override fun stopDnsMonitor(promise: Promise)=submit(fast,promise) { DnsVpnService.stop(context); null }
-    private fun picker(request: Int, intent: Intent, promise: Promise) {
+    override fun deviceVitals(promise: Promise)=submit(fast,promise) { Vitals.read(context).toString() }
+    override fun cacheScan(promise: Promise)=run(promise) { CacheCleaner(context).scan().toString() }
+    override fun appCache(packageName: String, promise: Promise)=submit(fast,promise) {
+        require(packageName.length in 1..255)
+        JSONObject().put("packageName",packageName).put("cache",CacheCleaner(context).appCache(packageName) ?: JSONObject.NULL).toString()
+    }
+    override fun clearAppCache(promise: Promise) {
+        executor.execute {
+            val cleaner=CacheCleaner(context)
+            val blocked=when { !cleaner.canClean() -> "unsupported"; !cleaner.hasAllFilesAccess() -> "needs_permission"; else -> null }
+            if(blocked!=null) { promise.resolve(JSONObject().put("result",blocked).toString()); return@execute }
+            cacheBefore=cleaner.total()
+            // Android requires startActivityForResult; the system dialog asks the user to confirm.
+            // Android 14+ hides the caller's identity unless shared; the clear-cache dialog needs it to check All files access.
+            val options=if(Build.VERSION.SDK_INT>=34) android.app.ActivityOptions.makeBasic().setShareIdentityEnabled(true).toBundle() else null
+            picker(804,Intent(android.os.storage.StorageManager.ACTION_CLEAR_APP_CACHE),promise,options)
+        }
+    }
+    private fun picker(request: Int, intent: Intent, promise: Promise, options: android.os.Bundle?=null) {
         context.runOnUiQueueThread {
             val activity=context.currentActivity
             if(activity==null || pending!=null) { promise.reject("PICKER_UNAVAILABLE","Another picker is open or activity is unavailable."); return@runOnUiQueueThread }
-            pending=promise; pendingRequest=request
-            try { activity.startActivityForResult(intent,request) } catch(_: Exception) { pending=null; pendingRequest=0; promise.reject("PICKER_UNAVAILABLE","Android document picker unavailable.") }
+            pending=promise; pendingRequest=request; pendingStarted=android.os.SystemClock.elapsedRealtime()
+            try { activity.startActivityForResult(intent,request,options) } catch(_: Exception) { pending=null; pendingRequest=0; promise.reject("PICKER_UNAVAILABLE","Android document picker unavailable.") }
         }
     }
     override fun pickFolder(promise: Promise)=picker(801,Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION),promise)
@@ -153,6 +179,23 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
     override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
         if(requestCode!=pendingRequest) return
         val promise=pending ?: return; pending=null; pendingRequest=0
+        if(requestCode==804) {
+            val before=cacheBefore; cacheBefore=null
+            val elapsed=android.os.SystemClock.elapsedRealtime()-pendingStarted
+            run(promise) {
+                // A person cannot dismiss a dialog this fast: Android closed it without asking, i.e. refused the request.
+                if(resultCode!=Activity.RESULT_OK) return@run JSONObject().put("result",if(elapsed<700) "refused" else "cancelled").toString()
+                // Give the system a moment to finish, then measure what was actually freed instead of trusting an estimate.
+                Thread.sleep(1200)
+                val cleaner=CacheCleaner(context); val after=cleaner.total()
+                val freed=if(before!=null && after!=null) (before-after).coerceAtLeast(0) else null
+                if(after!=null) db.setSetting("cacheTotal",after.toString())
+                db.setSetting("cacheScan",System.currentTimeMillis().toString())
+                db.event("system","neutral","App cache cleared",if(freed!=null) "Android cleared app caches; ${android.text.format.Formatter.formatFileSize(context,freed)} measured as freed. Apps rebuild cache as they are used." else "Android cleared app caches. The freed amount could not be measured.")
+                JSONObject().put("result","cleared").put("before",before ?: JSONObject.NULL).put("after",after ?: JSONObject.NULL).put("freed",freed ?: JSONObject.NULL).toString()
+            }
+            return
+        }
         if(requestCode==803) {
             if(resultCode==Activity.RESULT_OK) { DnsVpnService.start(context); promise.resolve("started") } else promise.resolve("denied")
             return

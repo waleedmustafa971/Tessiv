@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import NativeSecurity from '../../specs/NativeSecurity';
@@ -7,23 +7,34 @@ import {
   ActivityTimeline,
   Button,
   Label,
+  Meter,
   Page,
   SectionHeader,
   SecurityStatusCard,
   Surface,
 } from '../components/ui';
 import { useSecurity } from '../state/SecurityProvider';
-import type { NetworkStatus, Routes } from '../models';
+import type { NetworkStatus, Routes, Vitals } from '../models';
 import {
   protectionStatus,
   reviewCount,
   appPriority,
   integritySummary,
+  formatBytes,
+  formatRate,
+  heatLevel,
+  HEAT_LABELS,
+  trafficRate,
+  usage,
 } from '../core/security.cjs';
+const THERMAL = ['None', 'Light', 'Moderate', 'Severe', 'Critical', 'Emergency', 'Shutdown'];
 export default function Home() {
   const { data, scanning, scan } = useSecurity();
   const nav = useNavigation<NativeStackNavigationProp<Routes>>();
   const [network, setNetwork] = useState<NetworkStatus | null>(null);
+  const [vitals, setVitals] = useState<Vitals | null>(null);
+  const [rates, setRates] = useState<{ down: number | null; up: number | null }>({ down: null, up: null });
+  const previous = useRef<Vitals['traffic'] | null>(null);
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -34,11 +45,40 @@ export default function Home() {
         .catch(() => {
           if (live) setNetwork(null);
         });
+      // Live readings refresh every 2 seconds only while Home is on screen.
+      const read = () =>
+        NativeSecurity.deviceVitals()
+          .then((raw) => {
+            if (!live) return;
+            const next: Vitals = JSON.parse(raw);
+            setRates({
+              down: trafficRate(previous.current, next.traffic, 'rx'),
+              up: trafficRate(previous.current, next.traffic, 'tx'),
+            });
+            previous.current = next.traffic;
+            setVitals(next);
+          })
+          .catch(() => {
+            if (live) setVitals(null);
+          });
+      void read();
+      const timer = setInterval(() => void read(), 2000);
       return () => {
         live = false;
+        clearInterval(timer);
       };
     }, []),
   );
+  const memory = vitals?.memory ? usage(vitals.memory.total, vitals.memory.available) : null;
+  const storage = vitals?.storage ? usage(vitals.storage.total, vitals.storage.free) : null;
+  const temperature = vitals?.battery?.temperature ?? null;
+  const heat = heatLevel({ temperature: temperature ?? undefined, thermalStatus: vitals?.thermalStatus ?? undefined });
+  const batteryLevel = vitals?.battery?.level ?? null;
+  const cacheTotal = data.settings.cacheTotal ? Number(data.settings.cacheTotal) : null;
+  const heatDetail = [
+    temperature !== null ? `Battery ${temperature.toFixed(1)} °C` : null,
+    vitals?.thermalStatus != null ? `Thermal: ${THERMAL[vitals.thermalStatus] ?? vitals.thermalStatus}` : null,
+  ].filter(Boolean).join(' · ');
   const review = data.apps.filter(
     (a) => reviewCount(a) > 0 && !data.trusted.includes(a.packageName),
   ).length;
@@ -64,6 +104,72 @@ export default function Home() {
         </Label>
       </View>
       <SecurityStatusCard {...status} />
+      <SectionHeader title="Live status" detail="Updates every 2 seconds while this screen is open." />
+      <Surface style={{ padding: 20, gap: 22 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
+          <Meter
+            title="Memory (RAM)"
+            value={memory ? `${memory.percent}% used` : 'Unavailable'}
+            detail={memory && vitals?.memory ? `${formatBytes(memory.used)} of ${formatBytes(vitals.memory.total)}${vitals.memory.low ? ' · low' : ''}` : undefined}
+            percent={memory?.percent ?? null}
+            tone={vitals?.memory?.low ? 'danger' : memory && memory.percent >= 85 ? 'warning' : 'normal'}
+          />
+          <Meter
+            title="Internal storage"
+            value={storage ? `${storage.percent}% used` : 'Unavailable'}
+            detail={storage && vitals?.storage ? `${formatBytes(vitals.storage.free)} free of ${formatBytes(vitals.storage.total)}` : undefined}
+            percent={storage?.percent ?? null}
+            tone={storage && storage.percent >= 95 ? 'danger' : storage && storage.percent >= 85 ? 'warning' : 'normal'}
+          />
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
+          <Meter
+            title="Heat"
+            value={HEAT_LABELS[heat as keyof typeof HEAT_LABELS]}
+            detail={heatDetail || undefined}
+            // Scale: 25 C empty, 50 C full. The battery sensor is the only temperature apps can read.
+            percent={temperature !== null ? ((temperature - 25) / 25) * 100 : null}
+            tone={heat === 'very_hot' ? 'danger' : heat === 'hot' || heat === 'warm' ? 'warning' : 'normal'}
+          />
+          <Meter
+            title="Battery"
+            value={batteryLevel !== null ? `${Math.round(batteryLevel)}%` : 'Unavailable'}
+            detail={vitals?.battery ? `${vitals.battery.charging ? 'Charging' : 'On battery'}${vitals.powerSave ? ' · battery saver' : ''}` : undefined}
+            percent={batteryLevel}
+            tone={batteryLevel !== null && batteryLevel <= 15 && !vitals?.battery?.charging ? 'danger' : 'normal'}
+          />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 20 }}>
+          <View style={{ flex: 1 }}>
+            <Label size={20}>{formatRate(rates.down)}</Label>
+            <Label muted size={12}>
+              Download now
+            </Label>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Label size={20}>{formatRate(rates.up)}</Label>
+            <Label muted size={12}>
+              Upload now
+            </Label>
+          </View>
+        </View>
+      </Surface>
+      <Surface style={{ padding: 20, gap: 12 }}>
+        <View style={{ gap: 2 }}>
+          <Label muted size={12}>
+            APP CACHE
+          </Label>
+          <Label size={26} weight="500">
+            {cacheTotal !== null ? formatBytes(cacheTotal) : 'Not measured'}
+          </Label>
+          <Label muted size={12}>
+            {data.settings.cacheScan
+              ? `Measured ${new Date(Number(data.settings.cacheScan)).toLocaleString()}`
+              : 'Find out how much space app cache uses.'}
+          </Label>
+        </View>
+        <Button title="Clean Cache" onPress={() => nav.navigate('CacheCleaner')} />
+      </Surface>
       <Surface>
         <View style={{ padding: 20, flexDirection: 'row', gap: 24 }}>
           <View style={{ flex: 1, gap: 4 }}>

@@ -341,6 +341,53 @@ export function PermissionBadge({ granted }: { granted: boolean }) {
     </Text>
   );
 }
+export function Meter({
+  title,
+  value,
+  detail,
+  percent,
+  tone = 'normal',
+}: {
+  title: string;
+  value: string;
+  detail?: string;
+  percent: number | null;
+  tone?: 'normal' | 'warning' | 'danger';
+}) {
+  const { colors } = useSecurity();
+  const fill = tone === 'danger' ? colors.danger : tone === 'warning' ? colors.warning : colors.accent;
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${title}: ${value}${detail ? `, ${detail}` : ''}`}
+      style={{ flex: 1, minWidth: 140, gap: 6 }}
+    >
+      <Label muted size={12}>
+        {title}
+      </Label>
+      <Label size={22} weight="500">
+        {value}
+      </Label>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.divider, overflow: 'hidden' }}>
+        {percent !== null ? (
+          <View
+            style={{
+              width: `${Math.max(0, Math.min(100, percent))}%`,
+              height: 6,
+              borderRadius: 3,
+              backgroundColor: fill,
+            }}
+          />
+        ) : null}
+      </View>
+      {detail ? (
+        <Label muted size={12}>
+          {detail}
+        </Label>
+      ) : null}
+    </View>
+  );
+}
 export function AccessBadge({ state }: { state: 'allowed' | 'denied' | 'unavailable' }) {
   const { colors } = useSecurity();
   return (

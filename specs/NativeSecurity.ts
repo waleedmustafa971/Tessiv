@@ -20,5 +20,9 @@ export interface Spec extends TurboModule {
   setNetworkRule(target: string, enabled: boolean): Promise<void>;
   startDnsMonitor(): Promise<string>;
   stopDnsMonitor(): Promise<void>;
+  deviceVitals(): Promise<string>;
+  cacheScan(): Promise<string>;
+  clearAppCache(): Promise<string>;
+  appCache(packageName: string): Promise<string>;
 }
 export default TurboModuleRegistry.getEnforcing<Spec>('Security');
