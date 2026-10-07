@@ -1,0 +1,185 @@
+import React from 'react';
+import { Pressable, StatusBar, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  NavigationContainer,
+  DarkTheme,
+  DefaultTheme,
+} from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import type { Routes } from './src/models';
+import { SecurityProvider, useSecurity } from './src/state/SecurityProvider';
+import {
+  Button,
+  Icon,
+  Label,
+  LoadingState,
+  Logo,
+  SecurityAlert,
+} from './src/components/ui';
+import Home from './src/screens/Home';
+import Applications from './src/screens/Applications';
+import AppDetails from './src/screens/AppDetails';
+import Network from './src/screens/Network';
+import Privacy from './src/screens/Privacy';
+import Activity, { EventDetails } from './src/screens/Activity';
+import Settings, { Licenses } from './src/screens/Settings';
+import Storage from './src/screens/Storage';
+import Onboarding from './src/screens/Onboarding';
+const Tabs = createBottomTabNavigator();
+const Stack = createNativeStackNavigator<Routes>();
+function TabScreens() {
+  const { colors } = useSecurity();
+  return (
+    <Tabs.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.secondary,
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.divider,
+          elevation: 0,
+        },
+        tabBarLabelStyle: { fontSize: 10 },
+        tabBarIcon: ({ color }) => (
+          <Icon name={route.name} size={21} color={color} />
+        ),
+      })}
+    >
+      <Tabs.Screen name="Home" component={Home} />
+      <Tabs.Screen name="Network" component={Network} />
+      <Tabs.Screen name="Applications" component={Applications} />
+      <Tabs.Screen name="Privacy" component={Privacy} />
+      <Tabs.Screen name="Activity" component={Activity} />
+    </Tabs.Navigator>
+  );
+}
+function Application() {
+  const { colors, dark, reduced, data, ready, loading, error, refresh } =
+    useSecurity();
+  if (!ready)
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors.background,
+          justifyContent: 'center',
+          padding: 24,
+        }}
+      >
+        {loading ? (
+          <LoadingState />
+        ) : (
+          <>
+            <SecurityAlert
+              title="Device services unavailable"
+              detail={error ?? 'Unable to read local data.'}
+            />
+            <Button
+              title="Retry"
+              onPress={() => {
+                void refresh();
+              }}
+            />
+          </>
+        )}
+      </View>
+    );
+  if (data.settings.onboarded !== 'true') return <Onboarding />;
+  return (
+    <>
+      <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
+      {error ? (
+        <View style={{ backgroundColor: colors.surface, paddingTop: 8 }}>
+          <SecurityAlert title="Action could not be completed" detail={error} />
+        </View>
+      ) : null}
+      <NavigationContainer
+        theme={{
+          ...(dark ? DarkTheme : DefaultTheme),
+          colors: {
+            ...(dark ? DarkTheme.colors : DefaultTheme.colors),
+            background: colors.background,
+            card: colors.surface,
+            text: colors.text,
+            border: colors.divider,
+            primary: colors.accent,
+          },
+        }}
+      >
+        <Stack.Navigator
+          screenOptions={{
+            headerStyle: { backgroundColor: colors.background },
+            headerTintColor: colors.text,
+            headerShadowVisible: false,
+            headerTitleStyle: { fontSize: 17, fontWeight: '500' },
+            animation: reduced ? 'none' : 'slide_from_right',
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
+          <Stack.Screen
+            name="Main"
+            component={TabScreens}
+            options={({ navigation }) => ({
+              headerTitle: () => (
+                <View
+                  style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}
+                >
+                  <Logo size={28} />
+                  <Label size={19} weight="500">
+                    Tessiv
+                  </Label>
+                </View>
+              ),
+              headerRight: () => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Settings"
+                  hitSlop={12}
+                  onPress={() => navigation.navigate('Settings')}
+                >
+                  <Icon name="Settings" />
+                </Pressable>
+              ),
+            })}
+          />
+          <Stack.Screen name="Settings" component={Settings} />
+          <Stack.Screen
+            name="AppDetails"
+            component={AppDetails}
+            options={{ title: 'Application details' }}
+          />
+          <Stack.Screen
+            name="Storage"
+            component={Storage}
+            options={{ title: 'Selected files' }}
+          />
+          <Stack.Screen
+            name="EventDetails"
+            component={EventDetails}
+            options={{ title: 'Activity details' }}
+          />
+          <Stack.Screen
+            name="Licenses"
+            component={Licenses}
+            options={{ title: 'Open source' }}
+          />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </>
+  );
+}
+export default function App() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <SecurityProvider>
+          <Application />
+        </SecurityProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}

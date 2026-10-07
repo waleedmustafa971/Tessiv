@@ -1,0 +1,617 @@
+import React from 'react';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, { Path, Polyline, Rect, Line, Circle } from 'react-native-svg';
+import { useSecurity } from '../state/SecurityProvider';
+import type { SecurityEvent } from '../models';
+
+export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 };
+export function Label({
+  children,
+  muted = false,
+  size = 15,
+  weight = '400',
+  style,
+}: {
+  children: React.ReactNode;
+  muted?: boolean;
+  size?: number;
+  weight?: '400' | '500' | '600';
+  style?: StyleProp<import('react-native').TextStyle>;
+}) {
+  const { colors } = useSecurity();
+  return (
+    <Text
+      style={[
+        {
+          color: muted ? colors.secondary : colors.text,
+          fontSize: size,
+          fontWeight: weight,
+          lineHeight: size * 1.45,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </Text>
+  );
+}
+export function Logo({ size = 36 }: { size?: number }) {
+  const { colors } = useSecurity();
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 128 128"
+      accessibilityLabel="Tessiv"
+    >
+      <Path
+        fill={colors.accent}
+        d="M24 24H104V40H72V104H56V40H24Z M24 56H40V88H48V104H24Z M88 56H104V104H80V88H88Z"
+      />
+    </Svg>
+  );
+}
+export function Icon({
+  name,
+  size = 22,
+  color,
+}: {
+  name: string;
+  size?: number;
+  color?: string;
+}) {
+  const { colors } = useSecurity();
+  const p = {
+    stroke: color ?? colors.secondary,
+    strokeWidth: 1.7,
+    fill: 'none',
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+  };
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {name === 'Home' ? (
+        <>
+          <Path {...p} d="M3 10L12 3L21 10V21H15V14H9V21H3Z" />
+        </>
+      ) : name === 'Network' ? (
+        <>
+          <Polyline {...p} points="2,15 6,15 9,6 13,19 17,10 22,10" />
+        </>
+      ) : name === 'Applications' ? (
+        <>
+          <Rect {...p} x="3" y="3" width="7" height="7" rx="1" />
+          <Rect {...p} x="14" y="3" width="7" height="7" rx="1" />
+          <Rect {...p} x="3" y="14" width="7" height="7" rx="1" />
+          <Rect {...p} x="14" y="14" width="7" height="7" rx="1" />
+        </>
+      ) : name === 'Privacy' ? (
+        <>
+          <Path {...p} d="M2 12C6 4 18 4 22 12C18 20 6 20 2 12Z" />
+          <Circle {...p} cx="12" cy="12" r="3" />
+        </>
+      ) : name === 'Activity' ? (
+        <>
+          <Circle {...p} cx="12" cy="12" r="9" />
+          <Path {...p} d="M12 7V12L16 14" />
+        </>
+      ) : name === 'Settings' ? (
+        <>
+          <Line {...p} x1="4" y1="6" x2="20" y2="6" />
+          <Line {...p} x1="4" y1="12" x2="20" y2="12" />
+          <Line {...p} x1="4" y1="18" x2="20" y2="18" />
+          <Circle {...p} cx="8" cy="6" r="2" />
+          <Circle {...p} cx="16" cy="12" r="2" />
+          <Circle {...p} cx="10" cy="18" r="2" />
+        </>
+      ) : (
+        <Path {...p} d="M9 5L16 12L9 19" />
+      )}
+    </Svg>
+  );
+}
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+export function Button({
+  title,
+  onPress,
+  secondary = false,
+  disabled = false,
+}: {
+  title: string;
+  onPress: () => void;
+  secondary?: boolean;
+  disabled?: boolean;
+}) {
+  const { colors, reduced } = useSecurity();
+  const scale = useSharedValue(1);
+  const anim = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+  return (
+    <AnimatedPressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      onPressIn={() => {
+        scale.value = withTiming(reduced ? 1 : 0.98, { duration: 100 });
+      }}
+      onPressOut={() => {
+        scale.value = withTiming(1, { duration: 100 });
+      }}
+      style={[
+        {
+          backgroundColor: secondary ? colors.surface : colors.accent,
+          borderColor: colors.divider,
+          borderWidth: secondary ? 1 : 0,
+          padding: 16,
+          minHeight: 52,
+          borderRadius: 10,
+          alignItems: 'center',
+          opacity: disabled ? 0.5 : 1,
+        },
+        anim,
+      ]}
+    >
+      <Text
+        style={{
+          color: secondary
+            ? colors.text
+            : colors.accent === '#256B56'
+              ? '#FFFFFF'
+              : '#111213',
+          fontSize: 15,
+          fontWeight: '500',
+        }}
+      >
+        {title}
+      </Text>
+    </AnimatedPressable>
+  );
+}
+export function Page({ children }: { children: React.ReactNode }) {
+  const { colors } = useSecurity();
+  return (
+    <ScrollView
+      contentContainerStyle={{ padding: 24, paddingBottom: 40, gap: 24 }}
+      style={{ backgroundColor: colors.background }}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+export function SectionHeader({
+  title,
+  detail,
+}: {
+  title: string;
+  detail?: string;
+}) {
+  return (
+    <View style={{ gap: 4 }}>
+      <Label size={18} weight="500">
+        {title}
+      </Label>
+      {detail ? (
+        <Label muted size={13}>
+          {detail}
+        </Label>
+      ) : null}
+    </View>
+  );
+}
+export function Surface({
+  children,
+  style,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors } = useSecurity();
+  return (
+    <View
+      style={[
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.divider,
+          borderWidth: 1,
+          borderRadius: 10,
+          overflow: 'hidden',
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+export function SettingsRow({
+  title,
+  detail,
+  onPress,
+  value,
+  switchValue,
+  onSwitch,
+}: {
+  title: string;
+  detail?: string;
+  onPress?: () => void;
+  value?: string;
+  switchValue?: boolean;
+  onSwitch?: (v: boolean) => void;
+}) {
+  const { colors } = useSecurity();
+  const contents = (
+    <>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Label>{title}</Label>
+        {detail ? (
+          <Label muted size={12}>
+            {detail}
+          </Label>
+        ) : null}
+      </View>
+      {onSwitch ? (
+        <Switch
+          accessibilityLabel={title}
+          value={switchValue}
+          onValueChange={onSwitch}
+          trackColor={{ false: colors.divider, true: colors.accent }}
+        />
+      ) : (
+        <>
+          <Label muted size={13}>
+            {value}
+          </Label>
+          {onPress ? <Icon name="chevron" size={17} /> : null}
+        </>
+      )}
+    </>
+  );
+  return onPress ? (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={[styles.row, { borderBottomColor: colors.divider }]}
+    >
+      {contents}
+    </Pressable>
+  ) : (
+    <View style={[styles.row, { borderBottomColor: colors.divider }]}>
+      {contents}
+    </View>
+  );
+}
+export function RiskIndicator({
+  count,
+  trusted = false,
+}: {
+  count: number;
+  trusted?: boolean;
+}) {
+  const { colors } = useSecurity();
+  return (
+    <Text
+      style={{
+        color: trusted
+          ? colors.accent
+          : count
+            ? colors.warning
+            : colors.secondary,
+        fontSize: 12,
+      }}
+    >
+      {trusted
+        ? 'Trusted by you'
+        : count
+          ? `${count} review signal${count === 1 ? '' : 's'}`
+          : 'No rule findings'}
+    </Text>
+  );
+}
+export function PermissionBadge({ granted }: { granted: boolean }) {
+  const { colors } = useSecurity();
+  return (
+    <Text
+      style={{
+        color: granted ? colors.accent : colors.secondary,
+        fontSize: 12,
+      }}
+    >
+      {granted ? 'Granted' : 'Not granted'}
+    </Text>
+  );
+}
+export function EmptyState({
+  title,
+  detail,
+  action,
+}: {
+  title: string;
+  detail: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <View style={{ paddingVertical: 28, gap: 12 }}>
+      <Label size={22} weight="500">
+        {title}
+      </Label>
+      <Label muted>{detail}</Label>
+      {action}
+    </View>
+  );
+}
+export function LoadingState({
+  title = 'Reading device data…',
+}: {
+  title?: string;
+}) {
+  const { colors } = useSecurity();
+  return (
+    <View accessibilityRole="progressbar" style={{ padding: 28, gap: 20 }}>
+      <ActivityIndicator color={colors.accent} />
+      <Label muted>{title}</Label>
+      {[0, 1, 2].map((i) => (
+        <View
+          key={i}
+          style={{
+            height: 16,
+            width: `${90 - i * 20}%`,
+            backgroundColor: colors.divider,
+            borderRadius: 3,
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+export function SecurityAlert({
+  title,
+  detail,
+}: {
+  title: string;
+  detail: string;
+}) {
+  const { colors } = useSecurity();
+  return (
+    <View
+      accessibilityRole="alert"
+      style={{
+        padding: 16,
+        borderLeftWidth: 3,
+        borderLeftColor: colors.warning,
+        gap: 6,
+      }}
+    >
+      <Label weight="500">{title}</Label>
+      <Label muted size={13}>
+        {detail}
+      </Label>
+    </View>
+  );
+}
+export function SecurityStatusCard({
+  title,
+  detail,
+  tone,
+}: {
+  title: string;
+  detail: string;
+  tone: string;
+}) {
+  const { colors } = useSecurity();
+  return (
+    <Surface style={{ padding: 24, gap: 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View
+          style={{
+            width: 7,
+            height: 7,
+            borderRadius: 4,
+            backgroundColor:
+              tone === 'safe'
+                ? colors.accent
+                : tone === 'warning'
+                  ? colors.warning
+                  : colors.secondary,
+          }}
+        />
+        <Label muted size={12}>
+          DEVICE OVERVIEW
+        </Label>
+      </View>
+      <Label size={30} weight="500">
+        {title}
+      </Label>
+      <Label muted size={14}>
+        {detail}
+      </Label>
+    </Surface>
+  );
+}
+export function ActivityTimeline({
+  event,
+  onPress,
+}: {
+  event: SecurityEvent;
+  onPress: () => void;
+}) {
+  const { colors } = useSecurity();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={{
+        flexDirection: 'row',
+        paddingVertical: 18,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: colors.divider,
+        gap: 14,
+      }}
+    >
+      <View style={{ paddingTop: 6 }}>
+        <View
+          style={{
+            width: 7,
+            height: 7,
+            borderRadius: 4,
+            backgroundColor:
+              event.severity === 'warning'
+                ? colors.warning
+                : event.severity === 'danger'
+                  ? colors.danger
+                  : colors.secondary,
+          }}
+        />
+      </View>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Label weight="500">{event.title}</Label>
+        <Label muted size={12}>
+          {new Date(event.time).toLocaleString()} · {event.category}
+        </Label>
+        <Label muted size={13} style={{ marginTop: 3 }}>
+          {event.detail}
+        </Label>
+      </View>
+    </Pressable>
+  );
+}
+export function AppSecurityRow({
+  name,
+  packageName,
+  count,
+  trusted,
+  onPress,
+}: {
+  name: string;
+  packageName: string;
+  count: number;
+  trusted: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useSecurity();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${count} review signals`}
+      onPress={onPress}
+      style={[
+        styles.row,
+        { borderBottomColor: colors.divider, paddingHorizontal: 0 },
+      ]}
+    >
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 8,
+          borderWidth: 1,
+          borderColor: colors.divider,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Label size={18}>{name.slice(0, 1).toUpperCase()}</Label>
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Label weight="500">{name}</Label>
+        <Label muted size={11}>
+          {packageName}
+        </Label>
+        <RiskIndicator count={count} trusted={trusted} />
+      </View>
+      <Icon name="chevron" size={16} />
+    </Pressable>
+  );
+}
+export function ConfirmationSheet({
+  visible,
+  title,
+  detail,
+  children,
+  onConfirm,
+  onClose,
+  confirmTitle = 'Confirm',
+  busy = false,
+}: {
+  visible: boolean;
+  title: string;
+  detail: string;
+  children?: React.ReactNode;
+  onConfirm: () => void;
+  onClose: () => void;
+  confirmTitle?: string;
+  busy?: boolean;
+}) {
+  const { colors, reduced } = useSecurity();
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType={reduced ? 'none' : 'slide'}
+      onRequestClose={() => {
+        if (!busy) onClose();
+      }}
+    >
+      <View
+        style={{
+          flex: 1,
+          justifyContent: 'flex-end',
+          backgroundColor: 'rgba(0,0,0,0.35)',
+        }}
+      >
+        <View
+          accessibilityViewIsModal
+          style={{
+            backgroundColor: colors.surface,
+            padding: 24,
+            paddingBottom: 36,
+            borderTopLeftRadius: 18,
+            borderTopRightRadius: 18,
+            maxHeight: '85%',
+            gap: 16,
+          }}
+        >
+          <Label size={24} weight="500">
+            {title}
+          </Label>
+          <Label muted>{detail}</Label>
+          {children}
+          <Button
+            title={busy ? 'Working…' : confirmTitle}
+            disabled={busy}
+            onPress={onConfirm}
+          />
+          <Button title="Cancel" secondary disabled={busy} onPress={onClose} />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 16,
+    minHeight: 64,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+});

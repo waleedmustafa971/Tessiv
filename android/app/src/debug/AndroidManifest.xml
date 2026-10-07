@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Metro development only. Release keeps cleartext disabled. -->
+    <application android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/debug_network_security_config"
+        tools:replace="android:usesCleartextTraffic" />
+</manifest>

@@ -1,0 +1,120 @@
+# Tessiv implementation progress
+
+Status: standard-mode source implemented with local checks; acceptance criteria NOT met. Android build and deployment blocked; VPN engine incomplete.
+
+## Environment verified â€” 2026-10-07
+- Empty starting workspace; Node 24.19.0 and npm 11.17.0 available.
+- Android SDK: C:/Users/Waleed/AppData/Local/Android/Sdk; platforms 34, 35, 36 and build tools 35.0.0, 36.0.0.
+- JDK 17 located under ~/.gradle/jdks/eclipse_adoptium-17-amd64-windows.2.
+- ADB available by absolute path. USB serial 8do7ob9tqktogyei is unauthorized. Device properties unknown.
+- Official community CLI 20.1.3 initialization attempted; failed because child process spawn returns EPERM.
+- npm defaults to offline mode; online lookup has stalled. Escalated npm installation rejected by automatic approval policy.
+- Local React Native 0.83.1 packages available. This is an offline fallback, not the currently maintained React Native release; upgrading is required before production use.
+
+## Scope and honesty
+- Never establish a VPN until a maintained forwarding implementation and protected sockets pass end-to-end tests.
+- VPN forwarding, active firewall enforcement and live network intelligence are incomplete and must remain unavailable in UI.
+- STANDARD mode cannot promise system-wide microphone/camera history. Permission audits and Android settings links are the supported alternative.
+- No actual threats, traffic, sensor events or confidence scores will be fabricated.
+
+## Implemented in source (device/runtime verification pending)
+- Original Tessiv geometry, SVG master, adaptive/monochrome/notification/splash resources; no placeholders or gradients.
+- TypeScript React Native stack/tab navigation, four-step onboarding, light/dark/system preference, reduced motion, animated press feedback, loading/error/empty views, confirmation sheets and virtualized lists.
+- TurboModule/codegen specification and Kotlin registration.
+- PackageManager scan: names/packages/version/installer/timestamps, requested/granted permissions, certificates, accessibility/admin declarations and enabled-role review signals.
+- Transparent risk explanations, search/personal/review filters, name/install/update/risk sorting, details/settings/icon loading and persistent trust classification.
+- On-demand readable base/split APK SHA-256, strict versioned local signature parsing and exact matching. Empty production database; harmless fixtures only in tests.
+- SQLite ten-entity schema, transactional scan replacement, foreign-key cascades, indexes, settings/events/trust, bounded retention; explicit future migration requirement.
+- Camera/microphone audits with scan-time grant labels, public Android privacy settings link and OEM fallback guidance.
+- SAF bounded folder inspection, large/APK filters, bounded actual SHA-256 duplicate comparison, manual selections, per-file confirmation and supported deletion with checked actual results.
+- Local scan/observed change/trust/cleanup timeline, filters/details, clear history.
+- Optional Android notification permission, coalesced scan channel, quiet hours, toggles; no invented network or privacy alerts.
+- Capability metadata, honest unavailable advanced modes, metadata-only user-initiated diagnostics export.
+- Seven requested documentation files, source-license notices, environment/build/deploy scripts and conventional generated debug key.
+
+## Verified checks
+- `npm run build`: passed TypeScript checks (recovered installed packages).
+- `npm test`: 10 JavaScript/SQLite tests passed. Tests execute actual native schema statements using Node SQLite; not Android runtime database tests.
+- `scripts/native-tests.ps1`: 11 Kotlin/JVM JUnit tests passed; risk rules, lengths/fragments/IPv4/IPv6 metadata, numeric rules, upload windows/overflow and signature parsing/matching.
+- `scripts/native-tests.ps1 -CompileAndroid`: scanner/database/SAF/signature sources compile against Android API 36. Not full React Native native-module compilation or APK assembly.
+- React Native codegen accepts spec and produces Java/JNI with configured package.
+- Standard debug key generated with keytool; no release signing configuration/credentials invented.
+
+## Failed checks / blockers
+- Android assembly failed: uncached `com.ncorti.ktfmt.gradle` 0.22.0 dependency in RN Gradle plugin. Initial wrapper failed trying to write outside workspace; build scripts now use workspace Gradle home. Cached Gradle 9 used for the dependency-resolution attempt.
+- npm online request returned ECONNRESET; HTTPS direct download also failed. Subsequent install stalled and was stopped. Automatic approval rejected escalated npm installation because sandbox escalation is disabled.
+- Manifest now pins matching RN 0.83.1 Babel/Metro/TypeScript configs and React renderer 19.2.3, but recovered installed Babel/Metro are 0.79.2 and renderer 19.0.0. They must be replaced by a proper install.
+- Metro failed: old recovered Metro config lacks RN 0.83 API. Not running; USB Metro connectivity unverified.
+- UI Jest suite failed before tests: recovered Babel/Hermes parser cannot parse RN 0.83 syntax, after correcting library mocks/transform config. No UI render/navigation/theme test success claimed.
+- Final ADB check: serial 8do7ob9tqktogyei unauthorized; approve USB debugging. Device properties remain unknown.
+- No APK generated; app not installed/launched. Expected future output: android/app/build/outputs/apk/debug/app-debug.apk.
+
+## Incomplete / unsupported
+- Entire local VPN forwarding integration, live connection history/statistics/charts, DNS inspection, IP/domain firewall enforcement, exfiltration behavior integration, network interruptions and attribution. Tested primitives are not enforcement; no service is registered or traffic captured.
+- System-wide camera/microphone live/history events in STANDARD mode; no simulations. Optional ADB/Shizuku/root access is not implemented.
+- Signed threat-feed updates/import; comprehensive malware coverage; threat-table mirroring of bundle.
+- WorkManager/continuous background monitoring, device install broadcasts, live permission-change notifications, configurable network notification thresholds and historical network reports.
+- MediaStore-wide Downloads, full large-file duplicate analysis, persistent folder grants and other apps' private cache cleanup.
+- Device/emulator UI/integration/performance/background/lock/HyperOS tests, native framework permission/metadata tests and migration tests.
+- Full native bridge compilation, successful Android build, validated dependency lock and upgrade from unsupported offline RN baseline. Release signing/installability and final binary license audit.
+
+## Next concrete steps
+1. Restore npm/Gradle download access and install coherent pinned dependencies; generate/validate lockfile and move to an active RN matrix.
+2. Run UI and full Gradle tests; build debug APK.
+3. Approve USB debugging, run npm start and npm run deploy; verify actual screen/logcat/Metro behavior.
+4. Perform the controlled-device checklist in TESTING.md before marking standard features complete.
+5. Integrate a maintained, licensed local forwarding engine and protected transport; validate end-to-end networking before making monitoring available.
+
+## Retry after explicit user authorization â€” 2026-10-07
+- Retried normal `npm install --offline=false --cache .npm-cache --fetch-retries=0 --fetch-timeout=10000 --ignore-scripts --no-audit --no-fund`. Failed with EIDLETIMEOUT contacting registry.npmjs.org:443; direct HTTPS connectivity also timed out. Evidence: artifacts/retry-npm-install.log.
+- Copied the existing Gradle 9.0.0 wrapper distribution into the workspace Gradle home, removing the need to download the wrapper itself. Retried online Android assembly; it stalled and was stopped. Offline retry successfully compiled the React Native settings plugin (6 tasks executed), then failed resolving uncached Android Gradle Plugin 8.12.0. Evidence: artifacts/retry-android-build.log. This is now the observed dependency blocker, beyond the earlier ktfmt failure.
+- Kotlin daemon connections failed in the restricted environment and fell back to in-process compilation. The build script now requests the supported in-process strategy explicitly; this does not change Android security settings.
+- Repeated the offline build with that explicit strategy: failed in 35 seconds on the same missing Android Gradle Plugin 8.12.0, with all six prerequisite tasks up to date. Evidence: artifacts/retry-android-build-inprocess.log.
+- Recovered local dependency files after npm's failed installation and repaired the nested dependency graph. Recovery now preserves declared package-version pins instead of silently replacing them with older cached versions.
+- Updated the Node test command to `--test-isolation=none`, which avoids restricted child-process spawning. All 10 JavaScript/SQLite tests passed again; TypeScript checks passed again.
+- Retried Metro; it still fails because cached Metro config 0.79.2 lacks RN 0.83's expected API. Correct matching packages remain absent.
+- Repeated ADB checks still show serial 8do7ob9tqktogyei unauthorized. USB debugging approval must be accepted physically on the phone. No properties were inferred, and installation was not attempted without authorization/an APK.
+- APK existence check returned false. No APK, launch, phone tests or Metro connection has been achieved.
+
+## Dependency installation and USB authorization follow-up — 2026-10-07
+- User completed online npm installation from an external terminal; reported TypeScript success and all 10 Node tests passing. npm reported 69 dependency vulnerabilities; audit triage remains pending, and no forced upgrades were applied.
+- Independently verified ADB now lists serial 8do7ob9tqktogyei as device. Observed manufacturer Xiaomi, model 24117RN76G, Android 15, API 35, ABIs arm64-v8a/armeabi-v7a/armeabi.
+- Independently executed UI Jest suite after installation: all 4 tests passed (unavailable network state/settings bridge, theme persistence bridge, empty state, honest dashboard). These are component tests with test-only native fixtures, not device UI tests.
+- Started Metro v0.83.3 for React Native 0.83 on port 8081; HTTP /status returned packager-status:running. DevTools installation emitted spawn EPERM under the session restrictions; Metro remained responsive.
+- ADB reverse tcp:8081 tcp:8081 succeeded and appeared in reverse --list. Device app loading through Metro remains unverified until APK launch.
+- User's Android build is running externally; no competing build was launched. Debug APK still absent at latest check. Compilation, installation and runtime success remain pending.
+
+## SDK path build failure fixed — 2026-10-07
+- Reproduced the reported build failure with --stacktrace. The root cause was SdkLocator.validateSdkPath reading unescaped Windows backslashes from android/local.properties; evidence artifacts/build-stacktrace.log.
+- Corrected local.properties and changed scripts/android.ps1 to validate/resolve the SDK directory and generate its Java-properties value using forward slashes and escaped metacharacters. Documented the failure and remedy in DEVELOPMENT.md.
+- Retried Android assembly offline. The original SDK path exception is gone and configuration reaches :react-native-gesture-handler. Build now requires uncached AGP 8.10.1 and Spotless 7.0.4 from that dependency; evidence artifacts/build-sdk-fixed.log. The external terminal must download those with npm run build:android.
+- No APK or installation success claimed. The restricted-session metrics settings warning is separate from the original path error.
+
+## USB build/deployment retry — 2026-10-07
+- User authorized USB installation. ADB reconfirmed serial 8do7ob9tqktogyei in device state; Tessiv package is not installed and debug APK is absent.
+- Retried normal Android assembly. It reached dependency configuration and stalled with session network disabled. Stopped only this attempt's daemon (PID 25960) before an offline diagnostic retry; the resulting daemon-disappeared message was caused by that deliberate stop.
+- Offline diagnostic build failed in 45 seconds: Gesture Handler's Gradle classpath has uncached transitive dependencies including apksig/apkzlib 8.10.1 and Spotless dependencies. Evidence artifacts/usb-build-offline.log. A normal external-terminal Gradle build is still required to download dependencies.
+- Metro HTTP check timed out. No USB installation, launch or Metro app connection succeeded in this retry.
+
+## Debug manifest merge fixed — 2026-10-07
+- Added tools:replace for android:usesCleartextTraffic exclusively in src/debug/AndroidManifest.xml to resolve the conflicting main/debug attributes.
+- Added debug-only network-security configuration: base cleartext denied; localhost, 127.0.0.1 and Android emulator host 10.0.2.2 allowed for Metro. Release main manifest remains usesCleartextTraffic=false.
+- Offline Android verification executed 107 tasks (36 executed, 71 up to date). processDebugMainManifest, processDebugManifest and processDebugManifestForPackage all passed. Inspected merged debug manifest to confirm the override and debug network configuration.
+- Full build then failed resolving uncached Java/Kotlin/Android dependency artifacts for library compilation, including Worklets. Evidence artifacts/manifest-fixed-build.log. Normal external-terminal build must download these before APK generation; no install or launch claimed.
+
+## Successful debug build and USB installation — 2026-10-07
+- User's external-terminal Gradle build reported BUILD SUCCESSFUL (239 tasks; 136 executed, 103 up to date; 42m23s).
+- Independently verified debug APK exists at android/app/build/outputs/apk/debug/app-debug.apk, size 182277107 bytes.
+- Ran npm run deploy against authorized Xiaomi serial 8do7ob9tqktogyei: adb install -r returned Success; MainActivity launch succeeded; process PID 25035 and resumed activity verified.
+- Started Metro on port 8081 and verified HTTP 200; ADB reverse is present. App logs confirm isMetroRunning=true and loading its JavaScript bundle over USB. First bundle compilation/UI render validation is still underway.
+- DevTools installer emits spawn EPERM in this session, but Metro serves requests and compiles the bundle.
+- First Metro bundle completed (1415 modules); app logs confirmed Running Tessiv with Fabric. Visually inspected onboarding and Home screenshots from the physical phone.
+- Device smoke checks passed: five tab screens, real PackageManager audit (491 accessible apps, 121 review findings), honest unavailable network state. Findings are heuristic review signals, not malware verdicts.
+- Force-stopped and relaunched only Tessiv; onboarding completion and audit totals/timestamp persisted. New PID 26542; targeted AndroidRuntime/ReactNativeJS logs showed no fatal app error in the inspected launch interval.
+- APK install/launch and Metro app connectivity are now verified. Release signing, exhaustive settings/privacy/storage/notification/device lifecycle tests, dependency audit triage and VPN forwarding remain incomplete. TESTING.md updated to distinguish current passes from historical failures.
+
+## Private GitHub repository preparation — 2026-10-07
+- User requested a private Tessiv GitHub repository and source push. Initialized local main repository and hardened .gitignore to exclude native C++ caches, editor metadata, all keystores/signing containers and environment files, in addition to dependencies/build outputs/device artifacts.
+- Source scan found no private key/token patterns in inspected application/native/scripts/assets. GitHub CLI identifies active account waleedmustafa971, but auth validation timed out; no token was read or printed.
+- gh repo create Tessiv --private failed with POST api.github.com/graphql context deadline exceeded; direct api.github.com HTTPS connectivity timed out. Remote creation/privacy/push could not be verified.
+- Initial staging attempted generated .cxx files before their ignore rule was added and failed writing a Git object. No commit was created. A stale .git/index.lock remains; automatic approval rejected its removal because sandbox approval is disabled. External-terminal cleanup/staging/commit is required.

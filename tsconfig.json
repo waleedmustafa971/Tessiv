@@ -1,0 +1,6 @@
+{
+ "extends": "@react-native/typescript-config",
+ "compilerOptions": {"strict":true,"allowJs":true,"checkJs":false},
+ "include":["App.tsx","src/**/*","specs/**/*"],
+ "exclude":["node_modules","android"]
+}
