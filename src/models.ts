@@ -1,6 +1,7 @@
 export type Finding = {
   id: string;
-  severity: 'warning' | 'danger';
+  severity: 'neutral' | 'warning' | 'danger';
+  priority?: 'informational' | 'moderate' | 'high';
   explanation: string;
   recommendation: string;
 };

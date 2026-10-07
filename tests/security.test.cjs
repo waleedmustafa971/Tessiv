@@ -1,5 +1,16 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {formatBytes,protectionStatus,eventMatches,parseThreatDatabase,aggregateTraffic}=require('../src/core/security.cjs');
+test('priority counts exclude informational signals and only user trust marks trusted',()=>{
+ const {appPriority,reviewCount,priorityRank}=require('../src/core/security.cjs');
+ const app={packageName:'fixture',findings:[{severity:'neutral',priority:'informational'}]};
+ assert.equal(appPriority(app),'informational');assert.equal(reviewCount(app),0);
+ assert.equal(appPriority({...app,findings:[]}),'no_findings');
+ assert.equal(appPriority(app,['fixture']),'trusted');
+ const high={...app,findings:[{severity:'warning',priority:'high'}]};
+ assert.equal(appPriority(high),'high');assert.equal(reviewCount(high),1);
+ assert.ok(priorityRank(high)>priorityRank(app));
+ assert.equal(appPriority({...app,findings:[{severity:'danger'}]}),'critical');
+});
 test('byte formatting handles unavailable inputs and binary units',()=>{assert.equal(formatBytes(1024),'1.0 KB');assert.equal(formatBytes(0),'0 B');assert.equal(formatBytes(24*1024*1024),'24.0 MB');for(const n of [NaN,Infinity,-1])assert.equal(formatBytes(n),'Unavailable');});
 test('dashboard never reports active protection without available and running VPN',()=>{for(const args of [{vpnAvailable:false,vpnRunning:true},{vpnAvailable:true,vpnRunning:false},{vpnAvailable:false,vpnRunning:false}])assert.equal(protectionStatus({...args,findings:0,lastScan:123}).title,'Monitoring Disabled');assert.equal(protectionStatus({vpnAvailable:true,vpnRunning:true,findings:0,lastScan:1}).title,'Protection Active');assert.equal(protectionStatus({vpnAvailable:false,vpnRunning:false,findings:1,lastScan:1}).title,'Attention Required');});
 test('severity and category filters remain distinct',()=>{const event={category:'applications',severity:'warning'};assert.equal(eventMatches(event,'applications'),true);assert.equal(eventMatches(event,'warning'),true);assert.equal(eventMatches(event,'critical'),false);assert.equal(eventMatches(event,'network'),false);});

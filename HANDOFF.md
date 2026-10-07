@@ -1,0 +1,150 @@
+# Tessiv agent handoff
+
+Updated: 2026-10-07, Asia/Dubai. Read this first, then `AGENTS.md`, `ROADMAP.md`, and the latest entries in `PROGRESS.md`. Historical failures in the progress log are not necessarily current blockers.
+
+## Immediate state
+
+- Workspace: `D:\React Projects\New folder`, Windows PowerShell.
+- Repository: https://github.com/waleedmustafa971/Tessiv ; `origin` points to its `.git` URL; branch `main`.
+- Last local commit observed: `0b1029a Initial Tessiv Android application`.
+- The user reported creating the repository privately and pushing the initial source. Remote visibility/current HEAD have not been independently verified in this restricted session.
+- **The newer risk/change-history implementation is still uncommitted locally.** `git status --short` lists modified files plus new `AGENTS.md`, `ROADMAP.md`, `engine/ScanChanges.kt`, and this handoff. Preserve them. Do not reset/clean/reinitialize the project or run React Native init over it.
+- User gave standing authorization to commit/push relevant Tessiv changes without further confirmation. See `AGENTS.md`. Keep the repository private; no force push or unrelated changes.
+
+## Installed app versus current APK/source
+
+The earlier four-ABI debug build succeeded in the user's external terminal in 42m23s. It was installed and launched via USB. Phone smoke checks verified onboarding, five tabs, real PackageManager scan (491 accessible applications, 121 heuristic review findings), and persistence after force-stop/relaunch. Those counts describe the earlier rules, not the newer reduced-noise rules, and are not malware counts.
+
+Device detected through ADB:
+
+| Property | Observed value |
+| --- | --- |
+| Manufacturer | Xiaomi |
+| Model identifier | 24117RN76G |
+| Android / API | 15 / 35 |
+| Supported ABIs | arm64-v8a, armeabi-v7a, armeabi |
+| Serial | 8do7ob9tqktogyei |
+| App identifier / launcher | dev.tessiv.security / .MainActivity |
+| Installed version | 0.1.0, versionCode 1 |
+| Last installation update observed | 2026-10-07 13:24:25 (updated APK installed during handoff) |
+
+Do not infer HyperOS version or firmware capabilities from the marketing device name. Re-detect connection/properties on resume; the device was authorized at the handoff check.
+
+**Newer APK confirmed during handoff:** `android/app/build/outputs/apk/debug/app-debug.apk`, modified 2026-10-07 13:20:24, 57,408,445 bytes. SHA-256: `ADE2536437D560F3717E8F6E6A345BB7E4B720EB2DBAA8C200C9F205AC2F9E3A`. ZIP inspection found arm64 Hermes and the `ScanChanges` class in DEX. `apksigner verify --verbose` passed (v2 signature). The user then reported the current build succeeded in 1m12s. Ran `npm run deploy`: install returned Success, launch and Metro status succeeded, and package lastUpdateTime became 13:24:25. Recheck freshness instead of blindly repeating a full build. Version 0.1.0 alone cannot distinguish these binaries.
+
+The updated phone audit returned **491 analyzed: critical 0, high 0, moderate 12, informational 109, explicitly trusted 0, no rule findings 370**. These are mutually exclusive priority categories observed in Home, not malware or safety verdicts. Informational app detail rendering was also observed. No controlled permission-change test or complete new-build persistence test is claimed. A force-stop/relaunch started the new JS process; an initial UI dump returned a null root, and later fresh dumps showed different navigation screens, so old dump contents were not accepted as proof of current Home persistence. Use fresh, successful UI dumps for further verification.
+
+**Standalone execution is still missing:** this newer APK has no `assets/index.android.bundle`. Current debug builds load JavaScript from Metro. They are not verified to launch independently with USB/Metro absent. Implement and test a self-contained bundled build; a debug signing key does not provide release signing. Do not invent release credentials or ship production code relying on Metro.
+
+## What is implemented in source
+
+| Area | Actual implementation | Verification boundary |
+| --- | --- | --- |
+| Foundation | RN CLI/TypeScript, Kotlin TurboModule, five tabs/native stack, onboarding, light/dark/reduced motion, geometric SVG/vector branding | Earlier physical rendering/navigation; component tests |
+| App audit | PackageManager metadata, source, requested/granted permissions, signing fingerprints, accessibility/admin declarations and enabled roles | Updated APK installed; real scan returned 491 packages |
+| Priority rules | Informational, moderate, high; grants and active roles matter; unknown installer is informational; combined rule does not infer overlay grant | Kotlin and JS tests; existing snapshots need rescan |
+| Audit comparisons | Permission-request/grant differences, version/update/source changes, visible signer history, accessibility/admin transitions; atomic events plus scan replacement | Kotlin fixtures; not a continuous watcher |
+| App UI | Search/filter/sort/details, settings links, on-demand icons/hashes, explicit trust, mutually exclusive Home priority counts | Updated Home priority counts and informational detail rendering observed; exhaustive filters/actions pending |
+| Privacy | Camera/mic permission lists and Android settings links; honest sensor limitations | Source implemented; exhaustive settings/device checks pending |
+| Threat module | Bounded versioned JSON schema and exact SHA-256 matching for readable base/split installed APKs | Harmless fixtures; bundle is empty, zero actual signature coverage |
+| Files | SAF user-selected folder enumeration, bounded duplicate checks, explicit deletion confirmation and provider results | Source/pure compilation; destructive/provider device flows not tested |
+| Local data | SQLiteOpenHelper v1, ten tables, FK/indexes, transactions, settings/trust, retention and caps | Node executes real schema; reopening tests are not Android migration tests |
+| Notifications/export | Optional scan-review notifications/quiet hours, metadata-only SAF diagnostics export | Source implemented; permission/quiet-hour/export device validation pending |
+| Network primitives | Packet length checks, numeric IP matching, upload window counters | JVM tests only: no intercepted traffic or enforcement |
+
+No numerical security confidence score is used. User trust is separate from absence of findings. Informational-only apps no longer contribute to review notifications/counts. Existing warning snapshots keep their old assessment until a successful new audit. Requested/granted permissions do not prove actual sensor/AppOps access.
+
+## Verification already executed
+
+- `npm run build`: TypeScript passed after current changes.
+- `npm test`: 11 Node/SQLite tests passed.
+- `powershell -ExecutionPolicy Bypass -File scripts/native-tests.ps1`: 14 pure Kotlin/JVM tests passed, including new priority and audit-change cases.
+- `npm run test:ui`: four component tests passed after final UI changes; native APIs are test fixtures, not Android instrumentation.
+- `git diff --check`: passed before handoff documentation changes.
+- Updated `:app:compileDebugKotlin` passed in the current restricted build attempt.
+- Earlier full APK installation, Metro over `adb reverse`, UI render/navigation/scan/persistence smoke checks passed on the phone. They do not validate every feature or the newest binary.
+- Newer APK signature, presence of `ScanChanges`, USB installation/launch, Metro HTTP status, real rescan and priority counts were verified during handoff. No exhaustive new-build device coverage is claimed.
+
+`scripts/native-tests.ps1` discovers compiler/JUnit/org.json jars in this machine's existing user Gradle caches. It is not a portable replacement for full Gradle tests. `npm run test:native` invokes `:app:testDebugUnitTest` and has not been verified for this increment. The Gradle test classpath currently declares JUnit only; pure JSON tests may need a pinned JVM org.json dependency or appropriate Android test environment rather than Android's mock framework implementations.
+
+## Missing work, grouped by dependency
+
+| Priority | Missing work | Acceptance condition |
+| --- | --- | --- |
+| 1 | Complete current-APK runtime tests; standalone bundled build; reproducible clean build | Current install/rescan/priority display passed; verify controlled change events/persistence, then launch with Metro/USB absent |
+| 2 | Real local VPN forwarding engine, service/consent/coexistence/lifecycle | Controlled IPv4/IPv6 TCP/UDP/DNS connectivity tests, protected sockets, no broken interception; no remote relay or TLS MITM |
+| 3 | Enforced per-app/IP/domain firewall, network-type/temporary policies | Rules visibly affect real flows; labels distinguish unsupported attribution/domain/encrypted-DNS paths |
+| 4 | Bounded native traffic aggregation, live rates/history/app attribution, Wi-Fi/mobile statistics | Real byte counts and reliable identities only; unknown app/hostname remains unknown |
+| 5 | Continuous app-change worker/broadcast handling and special-access watchdog | Genuine observed install/update/permission/role changes, bounded background work, reboot/lifecycle tests; current comparisons run only at audit time |
+| 6 | Device integrity and certificate/proxy/Wi-Fi inspection | Public API/capability research plus actual observations; no invented Play Protect/root/bootloader/CA result |
+| 7 | DNS rules, reputation feeds, country/ASN enrichment, signed threat updates | Pinned publisher authenticity/integrity, validated schema/version, local-first privacy; no automatic APK/inventory uploads |
+| 8 | Upload anomalies/baselines and screen-lock attribution | Reliable real samples, sufficient baseline, configurable/coalesced investigation alerts; never claim files stolen |
+| 9 | Expanded privacy/sideload audits | Overlay/notification-listener/location/unknown-install access when accessible, user-selected APK inspection; no clipboard scraping or hidden APIs |
+| 10 | Profiles, emergency controls and security reports | Every policy actually enforced; system sensor controls use legitimate settings; report unavailable metrics honestly |
+
+All twenty requested expansion areas are grouped in `ROADMAP.md`. Certificate reputation, user-CA changes, root indicators, biometrics, historical sensor access, Wi-Fi SSID/security and firmware state require capability-specific investigation. Optional ADB/Shizuku/root modes are not implemented; never root or modify the bootloader.
+
+Network is currently the largest functional gap. No `VpnService` is registered. Existing network/firewall database tables are unused. No live connections, charts, hostname attribution, DNS log, per-app restrictions, lockdown enforcement or exfiltration alerts are implemented. Candidate research is HevSocks5Tunnel (MIT), **not bundled or validated**; it still needs protected local forwarding transport and integration. Review all transitive licenses and pin revisions before adding it. See the official/source links in `ROADMAP.md`.
+
+Other hardening gaps: dependency vulnerability triage (user npm report: 69 vulnerabilities, including one critical; not re-audited), maintained RN upgrade assessment, binary license audit, instrumented migrations/framework tests, SAF race/cancellation/confirmation tests, notification behavior, memory/CPU/battery, reduced motion/large fonts, permission revocation, OEM settings fallbacks and HyperOS background/lock/network-change behavior. Do not run `npm audit fix --force` blindly.
+
+## Environment and blockers
+
+- Node requirement >=22.11; pinned RN 0.83.1 / React 19.2.3 / Reanimated 4.2.1 / Worklets 0.7.2 / CLI 20.1.3. Recheck support/compatibility before production upgrade; preserve the working baseline while resolving builds.
+- Android: SDK/build-tools 36, min SDK 26, target SDK 36, NDK 27.1.12297006, Gradle wrapper 9.0.0. Helper prefers cached JDK 17 under `C:\Users\Waleed\.gradle\jdks\eclipse_adoptium-17-amd64-windows.2`, uses workspace `.gradle-workspace`, and normalizes Java-properties SDK paths.
+- Current helper supports `-Offline` and `-Architecture arm64-v8a`; default is all architectures. Pass dotted Gradle properties as quoted arguments/arrays in PowerShell. The helper already does this.
+- This session had `CODEX_SANDBOX_NETWORK_DISABLED=1` and npm offline defaults; normal external CMD downloads worked. User authorization does not override session network/write policy.
+- Local Git `add` fails creating `.git/index.lock` with permission denied; a previous stale-lock cleanup was also rejected by sandbox approval policy. Never treat a lock as stale without checking active Git processes. Use allowed environment/external terminal rather than bypass restrictions.
+- Real Git executable here: `C:\Program Files\Git\cmd\git.exe`; `git` may resolve to a session wrapper. GitHub CLI had active account `waleedmustafa971`, but API requests timed out. Do not read/store tokens or assume authentication still works.
+- Last restricted build stalled in Worklets Ninja/CMake after Kotlin compiled. Its Ninja and Gradle daemon were deliberately stopped; resulting failure is not evidence of a Kotlin source error. `artifacts/priority-build.log` records this. The user's later successful build and verified USB install supersede that failure as the latest build/deployment outcome; this restricted session may still encounter the same native-process issue on future rebuilds.
+- Metro starts with `npm start -- --max-workers 1`; optional DevTools installation emits `spawn EPERM` while the packager itself can function. Recheck HTTP status/processes rather than assuming a previous server is still alive.
+- Earlier fixes already in source: safely generated `local.properties`; debug-only manifest merger override and local-address HTTP network config. Release keeps cleartext disabled. Do not loosen release security to solve Metro.
+
+## Exact resume procedure
+
+Start with repository status, recent logs and APK freshness. The current APK is already installed and its real audit was checked. Complete pending runtime/standalone tests before repeating the native build; do not overwrite the artifact blindly.
+
+```powershell
+Set-Location 'D:\React Projects\New folder'
+& 'C:\Program Files\Git\cmd\git.exe' status --short
+& 'C:\Program Files\Git\cmd\git.exe' remote -v
+powershell -ExecutionPolicy Bypass -File scripts/android.ps1 -Action Inspect
+Get-FileHash android/app/build/outputs/apk/debug/app-debug.apk -Algorithm SHA256
+```
+
+If installation of the reviewed current artifact is appropriate, start Metro in one terminal:
+
+```powershell
+npm start -- --max-workers 1
+```
+
+Then in another:
+
+```powershell
+Set-Location 'D:\React Projects\New folder'
+npm run deploy
+$adbPath="$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adbPath shell pidof dev.tessiv.security
+& $adbPath reverse --list
+# Use the actual current PID; do not dump unrelated apps' logs.
+& $adbPath logcat -d --pid=ACTUAL_PID -s AndroidRuntime ReactNativeJS
+```
+
+Rescan after installing new native code. Check real priority counts, explicitly trusted apps, informational-only filtering, and unchanged-rescan behavior (no invented permission changes). Test a consented controlled permission change, then rescan and confirm one genuine timeline transition. Preserve the user's existing app data; never use uninstall/clear-data just to avoid a migration or state issue.
+
+If building is required, run the following in an environment with download/native-process access:
+
+```powershell
+npm install --offline=false --cache .npm-cache
+npm run build
+npm test
+npm run test:ui
+powershell -ExecutionPolicy Bypass -File scripts/native-tests.ps1
+npm run build:android -- -Architecture arm64-v8a
+```
+
+Do not run a competing Gradle build while the user/external terminal builds. First builds download dependencies and compile C++; incremental arm64 builds should be measured rather than promised fast. Restore proper lockfile/dependency resolution if a clean clone exposes the older machine-specific recovery assumptions. Do not run `scripts/bootstrap-offline.cjs` or `repair-offline.cjs` as a normal install: these copy cached packages for this machine.
+
+After appropriate verification and review, commit/push relevant source/docs with the user's existing authorization. Verify the push/remote HEAD and private visibility when access works. `.gitignore` excludes builds/caches, device screenshots/logs, environment files and all signing keys. A cloned checkout needs its own standard debug keystore (documented in `DEVELOPMENT.md`); never publish the local key.
+
+Update `PROGRESS.md`, `TESTING.md` and this handoff as blockers clear. Record what actually passed, distinguish fixture tests from phone tests, and never mark VPN/firewall/protection active solely because an interface or UI control exists.

@@ -1,5 +1,7 @@
 # Tessiv
 
+Continuing this project: read [HANDOFF.md](HANDOFF.md) for the exact source/device/APK state, missing features, tests, blockers and resume commands; [ROADMAP.md](ROADMAP.md) contains the security-hub expansion plan.
+
 Personal Android security visibility, with calm typography and a geometric interlocking T identity. Master artwork: [assets/tessiv.svg](assets/tessiv.svg). Android adaptive, monochrome, notification and splash vector resources are implemented. The UI uses the requested light/dark palette, native font scaling, five bottom tabs and accessible reduced motion.
 
 **Debug APK generation, USB installation, UI launch and Metro connectivity are verified on Xiaomi Android 15/API 35. The implementation remains incomplete.** Real application scanning and audit persistence passed device smoke checks. See [PROGRESS.md](PROGRESS.md) and [TESTING.md](TESTING.md) for evidence and remaining work. Network interception is deliberately absent until forwarding can be validated. This is not an antivirus certification.

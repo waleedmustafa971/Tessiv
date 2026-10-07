@@ -302,9 +302,11 @@ export function SettingsRow({
 export function RiskIndicator({
   count,
   trusted = false,
+  informational = 0,
 }: {
   count: number;
   trusted?: boolean;
+  informational?: number;
 }) {
   const { colors } = useSecurity();
   return (
@@ -322,7 +324,7 @@ export function RiskIndicator({
         ? 'Trusted by you'
         : count
           ? `${count} review signal${count === 1 ? '' : 's'}`
-          : 'No rule findings'}
+          : informational ? `${informational} informational signal${informational === 1 ? '' : 's'}` : 'No rule findings'}
     </Text>
   );
 }
@@ -385,18 +387,20 @@ export function LoadingState({
 export function SecurityAlert({
   title,
   detail,
+  tone = 'warning',
 }: {
   title: string;
   detail: string;
+  tone?: 'neutral' | 'warning' | 'danger';
 }) {
   const { colors } = useSecurity();
   return (
     <View
-      accessibilityRole="alert"
+      accessibilityRole={tone === 'neutral' ? 'text' : 'alert'}
       style={{
         padding: 16,
         borderLeftWidth: 3,
-        borderLeftColor: colors.warning,
+        borderLeftColor: tone === 'neutral' ? colors.divider : tone === 'danger' ? colors.danger : colors.warning,
         gap: 6,
       }}
     >
@@ -498,19 +502,21 @@ export function AppSecurityRow({
   packageName,
   count,
   trusted,
+  informational = 0,
   onPress,
 }: {
   name: string;
   packageName: string;
   count: number;
   trusted: boolean;
+  informational?: number;
   onPress: () => void;
 }) {
   const { colors } = useSecurity();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${count} review signals`}
+      accessibilityLabel={`${name}, ${count} review signals, ${informational} informational signals`}
       onPress={onPress}
       style={[
         styles.row,
@@ -535,7 +541,7 @@ export function AppSecurityRow({
         <Label muted size={11}>
           {packageName}
         </Label>
-        <RiskIndicator count={count} trusted={trusted} />
+        <RiskIndicator count={count} trusted={trusted} informational={informational} />
       </View>
       <Icon name="chevron" size={16} />
     </Pressable>

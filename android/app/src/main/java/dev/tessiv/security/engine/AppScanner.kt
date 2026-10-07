@@ -37,7 +37,8 @@ class AppScanner(private val context: Context) {
         val signatures=if(signing?.hasMultipleSigners()==true) signing.apkContentsSigners else signing?.signingCertificateHistory
         signatures.orEmpty().forEach { certificates.put(hex(MessageDigest.getInstance("SHA-256").digest(it.toByteArray()))) }
         val findings=JSONArray()
-        RiskRules.evaluate(requested.toSet(),installer,system,info.packageName in accessibility,info.packageName in admins).forEach { findings.put(JSONObject().put("id",it.id).put("severity",it.severity).put("explanation",it.explanation).put("recommendation",it.recommendation)) }
+        val granted = requested.filterIndexed { index, _ -> ((info.requestedPermissionsFlags?.getOrNull(index) ?: 0) and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0 }.toSet()
+        RiskRules.evaluate(requested.toSet(),installer,system,info.packageName in accessibility,info.packageName in admins,granted).forEach { findings.put(JSONObject().put("id",it.id).put("severity",it.severity).put("priority",it.priority).put("explanation",it.explanation).put("recommendation",it.recommendation)) }
         return JSONObject().put("name",pm.getApplicationLabel(ai).toString()).put("packageName",info.packageName)
             .put("version",info.versionName ?: "Unknown").put("versionCode",info.longVersionCode)
             .put("installer",installer ?: JSONObject.NULL).put("firstInstall",info.firstInstallTime).put("lastUpdate",info.lastUpdateTime)
@@ -45,7 +46,7 @@ class AppScanner(private val context: Context) {
             .put("apkReadable",File(ai.sourceDir).canRead()).put("splitApks",ai.splitSourceDirs?.size ?: 0)
             .put("accessibilityDeclared",info.services.orEmpty().any { it.permission=="android.permission.BIND_ACCESSIBILITY_SERVICE" })
             .put("adminDeclared",info.receivers.orEmpty().any { it.permission=="android.permission.BIND_DEVICE_ADMIN" })
-            .put("findings",findings)
+            .put("accessibilityEnabled",info.packageName in accessibility).put("adminActive",info.packageName in admins).put("findings",findings)
     }
     @Suppress("DEPRECATION")
     fun hash(pkg: String): JSONObject {

@@ -11,6 +11,7 @@ import {
   LoadingState,
 } from '../components/ui';
 import { useSecurity } from '../state/SecurityProvider';
+import { reviewCount, appPriority, priorityRank } from '../core/security.cjs';
 export default function Applications() {
   const { colors, data, scanning, scan } = useSecurity();
   const nav = useNavigation<NativeStackNavigationProp<Routes>>();
@@ -24,8 +25,9 @@ export default function Applications() {
           (a) =>
             (filter !== 'personal' || !a.system) &&
             (filter !== 'review' ||
-              (a.findings.length > 0 &&
+              (reviewCount(a) > 0 &&
                 !data.trusted.includes(a.packageName))) &&
+            (!['high','informational','trusted'].includes(filter) || appPriority(a,data.trusted) === filter) &&
             (a.name.toLowerCase().includes(query.toLowerCase()) ||
               a.packageName.includes(query.toLowerCase())),
         )
@@ -35,7 +37,7 @@ export default function Applications() {
             : sort === 'updated'
               ? b.lastUpdate - a.lastUpdate
               : sort === 'risk'
-                ? b.findings.length - a.findings.length
+                ? priorityRank(b,data.trusted) - priorityRank(a,data.trusted)
                 : a.name.localeCompare(b.name),
         ),
     [data, query, filter, sort],
@@ -100,7 +102,7 @@ export default function Applications() {
                 borderRadius: 8,
               }}
             />
-            {selector(['personal', 'all', 'review'], filter, setFilter)}
+            {selector(['personal', 'all', 'review', 'high', 'informational', 'trusted'], filter, setFilter)}
             {selector(['name', 'installed', 'updated', 'risk'], sort, setSort)}
             <Button
               title={scanning ? 'Scanning…' : 'Run application audit'}
@@ -119,7 +121,8 @@ export default function Applications() {
           <AppSecurityRow
             name={item.name}
             packageName={item.packageName}
-            count={item.findings.length}
+            count={reviewCount(item)}
+            informational={item.findings.filter(f => f.severity === 'neutral').length}
             trusted={data.trusted.includes(item.packageName)}
             onPress={() =>
               nav.navigate('AppDetails', { packageName: item.packageName })

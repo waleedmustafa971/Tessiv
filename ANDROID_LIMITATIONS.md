@@ -1,6 +1,6 @@
 # Android limitations
 
-The connected USB serial is unauthorized; manufacturer/model/Android/API/ABI properties have not been read. Do not infer the precise Redmi Note 14 variant or HyperOS behavior. The deploy script queries these only after authorization.
+USB authorization, updated APK installation/launch and application audit were verified on Xiaomi model 24117RN76G, Android 15/API 35, with arm64-v8a/armeabi-v7a/armeabi support. Re-detect connection and properties each session; HyperOS version and background behavior were not established. See HANDOFF.md for the exact APK, current runtime checks and remaining test gaps.
 
 PackageManager metadata is a scan-time snapshot. `QUERY_ALL_PACKAGES` is declared because broad application inspection is core to this personal sideloaded utility. System policies/profile isolation can still restrict visibility. Private APK parts may be unreadable. Grant flags do not describe historical access or every AppOps restriction. Cross-profile apps and enabled-service settings may be inaccessible. Unreadable packages are counted, not reported safe. Scan-to-scan first-observed/update events are observations, not a complete installation broadcast history.
 
@@ -10,7 +10,7 @@ Capability modes:
 
 | Mode | Actual status |
 | --- | --- |
-| STANDARD | Implemented package/permission audit, local storage, SAF and settings routing; runtime verification pending |
+| STANDARD | Implemented package/permission audit, local storage, SAF and settings routing; earlier scan/navigation/persistence smoke checks passed, exhaustive/new-source runtime checks pending |
 | ADB_ASSISTED | Not implemented/verified |
 | SHIZUKU_ASSISTED | Not implemented/verified |
 | ROOT_ASSISTED | Not implemented; root never requested |

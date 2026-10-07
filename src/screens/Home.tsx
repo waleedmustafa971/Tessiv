@@ -13,12 +13,12 @@ import {
 } from '../components/ui';
 import { useSecurity } from '../state/SecurityProvider';
 import type { Routes } from '../models';
-import { protectionStatus } from '../core/security.cjs';
+import { protectionStatus, reviewCount, appPriority } from '../core/security.cjs';
 export default function Home() {
   const { data, scanning, scan } = useSecurity();
   const nav = useNavigation<NativeStackNavigationProp<Routes>>();
   const review = data.apps.filter(
-    (a) => a.findings.length > 0 && !data.trusted.includes(a.packageName),
+    (a) => reviewCount(a) > 0 && !data.trusted.includes(a.packageName),
   ).length;
   const status = protectionStatus({
     vpnAvailable: false,
@@ -58,6 +58,16 @@ export default function Home() {
           </View>
         </View>
       </Surface>
+      <View style={{gap: 8}}>
+        <SectionHeader title="Audit priorities" />
+        {['critical','high','moderate','informational','trusted','no_findings'].map(priority => (
+          <View key={priority} style={{flexDirection:'row', justifyContent:'space-between'}}>
+            <Label muted>{priority === 'no_findings' ? 'No rule findings' : priority[0].toUpperCase() + priority.slice(1)}</Label>
+            <Label>{data.settings.lastScan ? data.apps.filter(a => appPriority(a, data.trusted) === priority).length : '—'}</Label>
+          </View>
+        ))}
+        <Label muted size={12}>Priorities describe review signals. Only your explicit classification marks an app trusted; no findings does not establish safety. Rescan to apply updated rules.</Label>
+      </View>
       {Number(data.settings.unreadablePackages) > 0 ? (
         <Label muted>
           {data.settings.unreadablePackages} packages could not be read. Audit

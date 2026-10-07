@@ -17,6 +17,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.annotations.ReactModule
 import dev.tessiv.security.data.SecurityDatabase
 import dev.tessiv.security.engine.AppScanner
+import dev.tessiv.security.engine.ScanChanges
 import dev.tessiv.security.specs.NativeSecuritySpec
 import org.json.JSONArray
 import org.json.JSONObject
@@ -44,16 +45,11 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
     override fun snapshot(promise: Promise)=run(promise) { db.snapshot().toString() }
     override fun scan(promise: Promise)=run(promise) {
         val result=scanner.scan(); val apps=result.getJSONArray("apps")
-        val previous=db.array("installed_application"); val old=(0 until previous.length()).associate { val a=previous.getJSONObject(it); a.getString("packageName") to a.getLong("lastUpdate") }
-        db.saveScan(apps)
-        for(i in 0 until apps.length()) {
-            val a=apps.getJSONObject(i); val pkg=a.getString("packageName")
-            if(old.isNotEmpty() && !old.containsKey(pkg)) db.event("applications","neutral","Application first observed", "${a.getString("name")} appeared since the previous scan. Exact installation time is in app details.")
-            else if(old.containsKey(pkg) && old[pkg]!=a.getLong("lastUpdate")) db.event("applications","neutral","Application update observed", "${a.getString("name")} has a changed update timestamp.")
-        }
+        val previous=db.array("installed_application")
+        db.saveScan(apps,ScanChanges.compare(previous,apps,db.setting("lastScan","").isNotEmpty()))
         db.setSetting("unreadablePackages",result.getInt("unreadablePackages").toString())
         val trusted=db.trusted()
-        val review=(0 until apps.length()).count { val a=apps.getJSONObject(it); a.getJSONArray("findings").length()>0 && a.getString("packageName") !in trusted }
+        val review=(0 until apps.length()).count { val a=apps.getJSONObject(it); val f=a.getJSONArray("findings"); (0 until f.length()).any { f.getJSONObject(it).optString("severity") in setOf("warning","danger") } && a.getString("packageName") !in trusted }
         db.event("applications",if(review>0) "warning" else "neutral","Application scan completed","${apps.length()} accessible applications analyzed; $review require review; ${result.getInt("unreadablePackages")} unreadable. No malware verdict implied.")
         if(review>0) notifyReview(review)
         db.snapshot().toString()

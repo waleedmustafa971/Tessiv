@@ -10,6 +10,7 @@ Native components:
 
 - `engine/AppScanner.kt`: public PackageManager metadata, installer visibility, requested/granted permission flags, signing certificate fingerprints, enabled accessibility services, active device administrators and base/split APK fingerprints.
 - `engine/RiskRules.kt`: independent review signals and explicit explanations; no malware score.
+- `engine/ScanChanges.kt`: baseline-aware audit comparisons for metadata, permissions and enabled roles; changes and replacement snapshot are stored atomically. This is not a continuous background watcher. Risk priorities now distinguish informational/moderate/high and preserve explicit trust separately from no findings.
 - `engine/ThreatDatabase.kt`: bounded versioned schema, exact SHA-256 matching, HTTPS attribution validation. Bundled database is empty.
 - `engine/NetworkRules.kt`: tested packet metadata parsing, numeric address matching and upload-window primitive. These are not connected to traffic or enforcement.
 - `data/SecurityDatabase.kt`: SQLiteOpenHelper version 1 with ten entities, indexed history and package data, FK cascade, transactional scans, bounded retention. Future migrations must be explicit; no destructive migration fallback is allowed.

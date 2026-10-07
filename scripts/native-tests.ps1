@@ -30,11 +30,11 @@ $compilerClasspath=@($compiler,$stdlib,$runtime,$reflect,$coroutines,$annotation
 $testClasspath=@($stdlib,$annotations,$junit,$hamcrest,$json) -join ';'
 $output=Join-Path $taskRoot 'artifacts\native-tests'
 New-Item -ItemType Directory -Force $output | Out-Null
-$sources=@('android/app/src/main/java/dev/tessiv/security/engine/RiskRules.kt','android/app/src/main/java/dev/tessiv/security/engine/NetworkRules.kt','android/app/src/main/java/dev/tessiv/security/engine/ThreatDatabase.kt','android/app/src/test/java/dev/tessiv/security/engine/SecurityEngineTest.kt')
+$sources=@('android/app/src/main/java/dev/tessiv/security/engine/RiskRules.kt','android/app/src/main/java/dev/tessiv/security/engine/NetworkRules.kt','android/app/src/main/java/dev/tessiv/security/engine/ThreatDatabase.kt','android/app/src/main/java/dev/tessiv/security/engine/ScanChanges.kt','android/app/src/test/java/dev/tessiv/security/engine/SecurityEngineTest.kt')
 if($CompileAndroid) {
  $sdkPath=if($env:ANDROID_HOME){$env:ANDROID_HOME}else{Join-Path $env:LOCALAPPDATA 'Android\Sdk'}
  $testClasspath="$testClasspath;$(Join-Path $sdkPath 'platforms\android-36\android.jar')"
- $sources=@('android/app/src/main/java/dev/tessiv/security/engine/RiskRules.kt','android/app/src/main/java/dev/tessiv/security/engine/NetworkRules.kt','android/app/src/main/java/dev/tessiv/security/engine/ThreatDatabase.kt','android/app/src/main/java/dev/tessiv/security/engine/AppScanner.kt','android/app/src/main/java/dev/tessiv/security/data/SecurityDatabase.kt','android/app/src/main/java/dev/tessiv/security/StorageAccess.kt')
+ $sources=@('android/app/src/main/java/dev/tessiv/security/engine/RiskRules.kt','android/app/src/main/java/dev/tessiv/security/engine/NetworkRules.kt','android/app/src/main/java/dev/tessiv/security/engine/ThreatDatabase.kt','android/app/src/main/java/dev/tessiv/security/engine/ScanChanges.kt','android/app/src/main/java/dev/tessiv/security/engine/AppScanner.kt','android/app/src/main/java/dev/tessiv/security/data/SecurityDatabase.kt','android/app/src/main/java/dev/tessiv/security/StorageAccess.kt')
  $output=Join-Path $taskRoot 'artifacts\android-components'
  New-Item -ItemType Directory -Force $output | Out-Null
 }

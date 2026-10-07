@@ -1,4 +1,4 @@
-param([ValidateSet('Inspect','Build','Test','Deploy')][string]$Action = 'Inspect', [string]$Serial, [switch]$Offline)
+param([ValidateSet('Inspect','Build','Test','Deploy')][string]$Action = 'Inspect', [string]$Serial, [switch]$Offline, [ValidateSet('all','arm64-v8a','armeabi-v7a','x86','x86_64')][string]$Architecture = 'all')
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 $sdkPath = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
@@ -34,6 +34,7 @@ if ($Action -in @('Build','Test')) {
   $task = if ($Action -eq 'Test') { ':app:testDebugUnitTest' } else { ':app:assembleDebug' }
   $gradleArguments = @($task, '--console=plain', '--no-daemon', '-Pkotlin.compiler.execution.strategy=in-process')
   if ($Offline) { $gradleArguments += '--offline' }
+  if ($Architecture -ne 'all') { $gradleArguments += "-PreactNativeArchitectures=$Architecture" }
   & .\gradlew.bat @gradleArguments
   if ($LASTEXITCODE -ne 0) { throw "Gradle failed with exit $LASTEXITCODE" }
  } finally { Pop-Location }

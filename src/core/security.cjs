@@ -1,4 +1,18 @@
 'use strict';
+function appPriority(app, trusted = []) {
+  if (trusted.includes(app.packageName)) return 'trusted';
+  const findings = app.findings || [];
+  if (findings.some(f => f.severity === 'danger')) return 'critical';
+  if (findings.some(f => f.priority === 'high')) return 'high';
+  if (findings.some(f => f.severity === 'warning')) return 'moderate';
+  return findings.length ? 'informational' : 'no_findings';
+}
+function reviewCount(app) {
+  return (app.findings || []).filter(f => f.severity === 'warning' || f.severity === 'danger').length;
+}
+function priorityRank(app, trusted = []) {
+  return {critical:5,high:4,moderate:3,informational:2,no_findings:1,trusted:0}[appPriority(app, trusted)];
+}
 function formatBytes(bytes) {
   if (!Number.isFinite(bytes) || bytes < 0) return 'Unavailable';
   if (bytes === 0) return '0 B';
@@ -88,6 +102,9 @@ function aggregateTraffic(samples) {
   return { uploaded, downloaded };
 }
 module.exports = {
+  appPriority,
+  reviewCount,
+  priorityRank,
   formatBytes,
   protectionStatus,
   eventMatches,

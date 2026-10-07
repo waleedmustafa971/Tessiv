@@ -60,7 +60,7 @@ export default function AppDetails({
           <Label muted size={12}>
             {a.packageName}
           </Label>
-          <RiskIndicator count={a.findings.length} trusted={trusted} />
+          <RiskIndicator count={a.findings.filter(f => f.severity !== 'neutral').length} trusted={trusted} informational={a.findings.filter(f => f.severity === 'neutral').length} />
         </View>
       </View>
       <Button
@@ -98,7 +98,8 @@ export default function AppDetails({
         a.findings.map((f) => (
           <SecurityAlert
             key={f.id}
-            title={f.explanation}
+            tone={f.severity}
+            title={`${f.priority ?? (f.severity === 'danger' ? 'critical' : 'moderate')}: ${f.explanation}`}
             detail={f.recommendation}
           />
         ))

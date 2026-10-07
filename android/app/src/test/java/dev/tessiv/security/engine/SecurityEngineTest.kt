@@ -2,6 +2,32 @@ package dev.tessiv.security.engine
 import org.junit.Assert.*
 import org.junit.Test
 class SecurityEngineTest {
+ @Test fun requestedCapabilitiesStayInformationalAndGrantsMatter() {
+  val requested=setOf("android.permission.READ_SMS","android.permission.INTERNET")
+  assertEquals("neutral",RiskRules.evaluate(requested,null,false,false,false).first{it.id=="sms_network"}.severity)
+  assertEquals("moderate",RiskRules.evaluate(requested,null,false,false,false,setOf("android.permission.READ_SMS")).first{it.id=="sms_network"}.priority)
+  assertTrue(RiskRules.evaluate(emptySet(),null,false,false,false).all{it.priority=="informational"})
+  val high=RiskRules.evaluate(requested+"android.permission.SYSTEM_ALERT_WINDOW",null,false,true,false,setOf("android.permission.READ_SMS"))
+  assertEquals("high",high.first{it.id=="combined_control"}.priority)
+  assertTrue(high.none{it.severity=="danger"})
+ }
+ @Test fun scanChangesRespectBaselineAndDoNotInventUninstalls() {
+  val a=org.json.JSONObject("""{"packageName":"test.app","name":"Fixture","lastUpdate":1,"version":"1","permissions":[],"certificates":[]}""")
+  assertTrue(ScanChanges.compare(org.json.JSONArray(),org.json.JSONArray().put(a),false).isEmpty())
+  assertEquals("Application first observed",ScanChanges.compare(org.json.JSONArray(),org.json.JSONArray().put(a),true).single().title)
+  assertTrue(ScanChanges.compare(org.json.JSONArray().put(a),org.json.JSONArray(),true).isEmpty())
+  assertTrue(ScanChanges.compare(org.json.JSONArray().put(a),org.json.JSONArray().put(a),true).isEmpty())
+ }
+ @Test fun changesExplainPermissionAndRoleObservations() {
+  val before=org.json.JSONObject("""{"packageName":"test.app","name":"Fixture","version":"1","lastUpdate":1,"accessibilityEnabled":false,"permissions":[{"name":"android.permission.RECORD_AUDIO","granted":false}]}""")
+  val after=org.json.JSONObject(before.toString()).put("accessibilityEnabled",true).put("permissions",org.json.JSONArray("""[{"name":"android.permission.RECORD_AUDIO","granted":true}]"""))
+  val events=ScanChanges.compare(org.json.JSONArray().put(before),org.json.JSONArray().put(after),true)
+  assertEquals(2,events.size);assertTrue(events.all{it.category=="privacy"})
+  assertTrue(events.first().detail.contains("requested, not granted → granted"))
+  assertTrue(events.all{it.detail.contains("between audits")})
+  val legacy=org.json.JSONObject(before.toString());legacy.remove("accessibilityEnabled")
+  assertTrue(ScanChanges.compare(org.json.JSONArray().put(legacy),org.json.JSONArray().put(before),true).isEmpty())
+ }
  @Test fun riskExplanationsRemainHeuristic() {
   val findings=RiskRules.evaluate(setOf("android.permission.RECORD_AUDIO","android.permission.READ_CONTACTS"),"com.android.vending",false,false,false)
   assertEquals(1,findings.size);assertEquals("audio_contacts",findings[0].id)

@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import dev.tessiv.security.engine.ObservedChange
 
 class SecurityDatabase(context: Context) : SQLiteOpenHelper(context, "tessiv.db", null, 1) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
@@ -53,7 +54,7 @@ class SecurityDatabase(context: Context) : SQLiteOpenHelper(context, "tessiv.db"
         readableDatabase.rawQuery("SELECT data FROM $table $suffix",null).use { c -> while(c.moveToNext()) { try { rows.put(JSONObject(c.getString(0))) } catch(_: Exception) { /* Skip corrupted rows, never report them as safe findings. */ } } }
         return rows
     }
-    fun saveScan(apps: JSONArray) {
+    fun saveScan(apps: JSONArray, changes: List<ObservedChange> = emptyList()) {
         val db=writableDatabase
         db.beginTransaction()
         try {
@@ -66,6 +67,7 @@ class SecurityDatabase(context: Context) : SQLiteOpenHelper(context, "tessiv.db"
                 val findings=a.getJSONArray("findings")
                 for(j in 0 until findings.length()) { val f=findings.getJSONObject(j); db.insertOrThrow("security_finding",null,ContentValues().apply { put("id","$pkg:${f.getString("id")}");put("package",pkg);put("severity",f.getString("severity"));put("data",f.toString()) }) }
             }
+            changes.forEach { event(it.category,it.severity,it.title,it.detail) }
             setSetting("lastScan",System.currentTimeMillis().toString())
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
