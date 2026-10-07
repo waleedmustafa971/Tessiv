@@ -174,6 +174,17 @@ export type CacheClearResult = {
   after?: number | null;
   freed?: number | null;
 };
+export type AutoCleanStatus = {
+  enabled: boolean;
+  running: boolean;
+  index?: number;
+  total?: number;
+  current?: string | null;
+  cleaned?: number;
+  skipped?: number;
+  freed?: number;
+  last?: { cleaned: number; skipped: number; freed: number; total: number; stopped: boolean; time: number } | null;
+};
 export type Routes = {
   Main: undefined;
   Settings: undefined;

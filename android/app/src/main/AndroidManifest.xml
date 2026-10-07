@@ -34,6 +34,15 @@
                 <action android:name="android.net.VpnService" />
             </intent-filter>
         </service>
+        <!-- Optional, user-enabled: taps "Clear cache" on Android's app info screens during a clean the user starts. -->
+        <service android:name=".cleaner.CacheCleanerService" android:exported="false"
+            android:label="Tessiv cache cleaner"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/cache_cleaner_service" />
+        </service>
         <service android:name=".watch.WatchJobService" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>

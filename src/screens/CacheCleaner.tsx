@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, View } from 'react-native';
 import NativeSecurity from '../../specs/NativeSecurity';
-import type { CacheApp, CacheClearResult, CacheScan } from '../models';
+import type { AutoCleanStatus, CacheApp, CacheClearResult, CacheScan } from '../models';
 import {
   Button,
   ConfirmationSheet,
@@ -47,6 +47,10 @@ export default function CacheCleaner() {
   const [outcome, setOutcome] = useState<CacheClearResult | null>(null);
   const [guided, setGuided] = useState<Guided | null>(null);
   const [guidedDone, setGuidedDone] = useState<{ apps: number; freed: number } | null>(null);
+  const [auto, setAuto] = useState<AutoCleanStatus | null>(null);
+  const [needsService, setNeedsService] = useState(false);
+  // Packages waiting for the accessibility service to be turned on; cleaning starts automatically on return.
+  const autoPending = useRef<string[] | null>(null);
   const keep = parseKeep(data.settings.cacheKeep);
   // Set when the user leaves to grant All files access, so cleaning continues automatically on return.
   const resume = useRef(false);
@@ -104,6 +108,43 @@ export default function CacheCleaner() {
     setTimeout(() => void openApp(session.queue[index].packageName), 500);
   }, [act, measure, openApp, refresh]);
 
+  const pollAuto = useCallback(async () => {
+    const raw = await act(() => NativeSecurity.autoCleanStatus());
+    if (!raw) return null;
+    const status: AutoCleanStatus = JSON.parse(raw);
+    setAuto(status);
+    return status;
+  }, [act]);
+
+  const startAuto = useCallback(
+    async (queue: CacheApp[]) => {
+      if (!queue.length) return;
+      setOutcome(null);
+      setGuidedDone(null);
+      const raw = await act(() => NativeSecurity.autoClean(JSON.stringify(queue.map((a) => a.packageName))));
+      const result: string | undefined = raw ? JSON.parse(raw).result : undefined;
+      if (result === 'needs_accessibility') {
+        autoPending.current = queue.map((a) => a.packageName);
+        setNeedsService(true);
+      } else if (result === 'started' || result === 'running') void pollAuto();
+    },
+    [act, pollAuto],
+  );
+
+  // While a clean runs, follow its progress; when it ends, measure again so the totals are real.
+  useEffect(() => {
+    if (!auto?.running) return;
+    const timer = setInterval(() => {
+      void pollAuto().then((next) => {
+        if (next && !next.running) {
+          void measure();
+          void refresh();
+        }
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [auto?.running, pollAuto, measure, refresh]);
+
   const cleanAll = useCallback(async () => {
     setCleaning(true);
     const raw = await act(() => NativeSecurity.clearAppCache());
@@ -123,8 +164,21 @@ export default function CacheCleaner() {
 
   useEffect(() => {
     void measure();
+    void pollAuto();
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
+      const pending = autoPending.current;
+      if (pending) {
+        // Back from Accessibility settings: start the clean the user asked for once the service is on.
+        void pollAuto().then((status) => {
+          if (status?.enabled && autoPending.current) {
+            autoPending.current = null;
+            setNeedsService(false);
+            void startAuto(pending.map((pkg) => ({ packageName: pkg, name: pkg, cache: 0, system: false })));
+          }
+        });
+        return;
+      }
       if (guidedRef.current) {
         void advanceGuided();
         return;
@@ -138,7 +192,7 @@ export default function CacheCleaner() {
       });
     });
     return () => sub.remove();
-  }, [measure, cleanAll, advanceGuided]);
+  }, [measure, cleanAll, advanceGuided, pollAuto, startAuto]);
 
   if (!scan)
     return (
@@ -200,27 +254,45 @@ export default function CacheCleaner() {
         <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 8 }}>
           <Button
             title={cleanTitle}
-            disabled={cleaning || guided !== null || plan.mode === 'none' || total <= 0}
+            disabled={cleaning || guided !== null || auto?.running === true || plan.mode === 'none' || total <= 0}
             onPress={() => {
               if (plan.mode === 'all') void cleanAll();
-              else startGuided(plan.selected);
+              else void startAuto(plan.selected);
             }}
           />
           <Button
             secondary
             title={scanning ? 'Measuring…' : 'Measure again'}
-            disabled={scanning || cleaning || guided !== null}
+            disabled={scanning || cleaning || guided !== null || auto?.running === true}
             onPress={() => void measure()}
           />
         </View>
         {plan.mode === 'guided' ? (
           <Label muted size={12} style={{ textAlign: 'center' }}>
-            You're keeping {plan.keptCount} app{plan.keptCount === 1 ? '' : 's'}. Android's one-tap clean
-            always clears every app, so Tessiv opens each selected app for you to tap Clear cache.
+            You're keeping {plan.keptCount} app{plan.keptCount === 1 ? '' : 's'}. Tessiv clears the selected apps
+            automatically; you'll see each app's page flash by.
           </Label>
         ) : null}
       </Surface>
 
+      {auto?.running ? (
+        <Surface style={{ padding: 20, gap: 10 }}>
+          <Label weight="500">
+            Cleaning {(auto.index ?? 0) + 1} of {auto.total}{auto.current ? `: ${auto.current}` : ''}
+          </Label>
+          <Label muted size={13}>
+            Tessiv opens each app's page and taps Clear cache for you. {auto.freed ? `Freed so far: ${formatBytes(auto.freed)}.` : ''}
+          </Label>
+          <Button secondary title="Stop" onPress={() => void act(() => NativeSecurity.stopAutoClean()).then(() => pollAuto())} />
+        </Surface>
+      ) : null}
+      {!auto?.running && auto?.last ? (
+        <SecurityAlert
+          tone="neutral"
+          title={`Freed ${formatBytes(auto.last.freed)}`}
+          detail={`Cleared ${auto.last.cleaned} of ${auto.last.total} app${auto.last.total === 1 ? '' : 's'}${auto.last.skipped ? `; ${auto.last.skipped} skipped (nothing to clear, or the page could not be read)` : ''}${auto.last.stopped ? '. Stopped by you' : ''}. Measured per app. App data and kept apps were not touched.`}
+        />
+      ) : null}
       {guided ? (
         <Surface style={{ padding: 20, gap: 10 }}>
           <Label weight="500">
@@ -265,13 +337,13 @@ export default function CacheCleaner() {
           title="Android didn't allow one-tap cleaning here"
           detail={
             outcome.result === 'refused'
-              ? "Your phone closed Android's clean-all dialog without showing it. You can still clean apps one by one."
-              : "This Android version doesn't offer the clean-all dialog. You can still clean apps one by one."
+              ? "Your phone closed Android's clean-all dialog without showing it. Tessiv can clear the apps automatically instead."
+              : "This Android version doesn't offer the clean-all dialog. Tessiv can clear the apps automatically instead."
           }
         />
       ) : null}
       {(outcome?.result === 'refused' || outcome?.result === 'unsupported') && plan.selected.length ? (
-        <Button title="Clean selected apps one by one" onPress={() => startGuided(plan.selected)} />
+        <Button title="Clean automatically instead" onPress={() => void startAuto(plan.selected)} />
       ) : null}
 
       <SectionHeader
@@ -338,6 +410,28 @@ export default function CacheCleaner() {
         {(scan.appsWithCache ?? 0) > apps.length ? ` The ${apps.length} largest are listed.` : ''}
         {scan.unreadable ? ` ${scan.unreadable} apps could not be measured.` : ''}
       </Label>
+      <ConfirmationSheet
+        visible={needsService}
+        title="Turn on automatic cleaning"
+        detail={"Android doesn't let apps clear other apps' caches directly. With Tessiv's cache cleaner turned on in Accessibility, Tessiv opens each selected app's page and taps Clear cache for you.\n\nIt only acts while a clean you started is running, only on Android's app info screens, and only taps Clear cache, never Clear data. It doesn't read or store anything else.\n\nIn the list, open Tessiv cache cleaner and turn it on, then come back. If Android says the setting is restricted, open Tessiv's App info, tap ⋮ › Allow restricted settings, and try again."}
+        confirmTitle="Open Accessibility settings"
+        onClose={() => {
+          autoPending.current = null;
+          setNeedsService(false);
+        }}
+        onConfirm={() => void act(() => NativeSecurity.openSettings('accessibility'))}
+      >
+        <Button
+          secondary
+          title="Clean one by one myself instead"
+          onPress={() => {
+            const queue = apps.filter((a) => autoPending.current?.includes(a.packageName));
+            autoPending.current = null;
+            setNeedsService(false);
+            startGuided(queue);
+          }}
+        />
+      </ConfirmationSheet>
       <ConfirmationSheet
         visible={explain}
         title="Allow one-tap cleaning"

@@ -141,6 +141,13 @@ describe('real UI components with test-only native fixtures', () => {
     });
     expect(NativeSecurity.setSetting).toHaveBeenCalledWith('cacheKeep', 'big.app');
     expect(titles()).toContain('Clean 1 selected · 1.0 KB');
+    await act(async () => {
+      tree!.root.findAllByType(Button).find((b) => b.props.title === 'Clean 1 selected · 1.0 KB')!.props.onPress();
+    });
+    expect(NativeSecurity.autoClean).toHaveBeenCalledWith(JSON.stringify(['small.app']));
+    // Accessibility is off in the fixture, so the explanation appears before anything is cleaned.
+    expect(titles()).toContain('Open Accessibility settings');
+    expect(titles()).toContain('Clean one by one myself instead');
     const none = tree!.root.findAllByType(Button).find((b) => b.props.title === 'Select none')!;
     await act(async () => {
       none.props.onPress();

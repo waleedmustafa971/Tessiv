@@ -210,3 +210,20 @@ Status: standard-mode source implemented with local checks; acceptance criteria 
   - Android has no public API for clearing only some apps' caches, so keeping any app switches to a guided clean. Tessiv opens each selected app's page in turn, measures that app when the user returns, and totals the bytes freed. No accessibility automation is used.
 - **Device finding:** on this HyperOS build, Android's `CacheClearingActivity` (MediaProvider module 371513040) closed about 40 ms after launch, without a dialog and without logging. Reading the AOSP source showed the only silent exit is a missing calling package. Tessiv now launches it with `ActivityOptions.setShareIdentityEnabled(true)` on Android 14+. A close faster than 700 ms is reported as "refused", and the UI offers the guided clean instead. **Whether the identity fix makes the dialog appear has not been confirmed on the phone yet:** the user was using the phone, so automated testing stopped. A screenshot accidentally captured during that test was deleted.
 - Tests: TypeScript passed; 17 Node tests (heat, capacity, keep-list and plan logic), 29 Kotlin JVM tests and 9 UI tests (live readings, measured total, All files access explanation, usage-access gate, select all/none and mode switching) passed. Gradle arm64 debug build succeeded and was installed by USB.
+
+## Automatic cache cleaning (accessibility) - 2026-10-07
+
+- The user reported that the guided clean worked, but asked for cleaning to happen without moving between apps by hand. A test showed `pm clear --cache-only` (shell level, the basis of a Shizuku approach) hangs on this HyperOS phone. The user chose an optional accessibility service.
+- `cleaner/CacheCleanerService` (accessibility) and `cleaner/AutoClean`:
+  - For each selected app, Tessiv opens its App info page (clearing the previous Settings task), finds and taps the cache controls, measures that app's cache again, and moves on.
+  - A top-of-screen accessibility overlay shows progress; tapping it stops the clean. Tessiv returns to the front at the end and records a timeline event with the measured bytes freed.
+  - Each app has a 12-second timeout and is then skipped.
+- Safety logic lives in the pure `engine/CacheClickPlanner`, with 5 JVM tests:
+  - It only ever clicks "Clear cache".
+  - It opens HyperOS's "Clear data" chooser or the AOSP storage entry only when the page visibly belongs to the target app.
+  - It confirms a dialog only if it mentions cache and contains no data-deletion wording; otherwise it presses Back and skips the app.
+  - It inspects only `com.android.settings`, `com.miui.securitycenter` and `com.google.android.settings` windows, and only while a clean the user started is running.
+  - Localized "Clear cache" is read from the Settings app's own resources (AOSP); HyperOS labels are English-only for now.
+- If the service is off, the UI explains what it can and cannot do and opens Accessibility settings. It also mentions Android's "Allow restricted settings" step for sideloaded apps, and offers the manual one-by-one mode instead. Cleaning starts automatically once the service is on.
+- Verified: 34 JVM tests, 17 Node tests, 9 UI tests and TypeScript passed; the arm64 build installed; Android lists `CacheCleanerService` (off by default). **Not yet verified on the phone:** an actual automated clean, which needs the user to turn the service on and agree to clearing selected apps' caches.
+- Note: once the service is on, Tessiv's own audit flags Tessiv as an app with an enabled accessibility service, which is accurate.

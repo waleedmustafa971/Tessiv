@@ -88,6 +88,9 @@ jest.mock('../../specs/NativeSecurity', () => ({
       }),
     ),
     clearAppCache: jest.fn(async () => JSON.stringify({ result: 'needs_permission' })),
+    autoClean: jest.fn(async () => JSON.stringify({ result: 'needs_accessibility' })),
+    autoCleanStatus: jest.fn(async () => JSON.stringify({ enabled: false, running: false, last: null })),
+    stopAutoClean: jest.fn(async () => {}),
     appCache: jest.fn(async () => JSON.stringify({ packageName: 'fixture.app', cache: 0 })),
   },
 }));

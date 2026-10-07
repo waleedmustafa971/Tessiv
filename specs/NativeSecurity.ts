@@ -24,5 +24,8 @@ export interface Spec extends TurboModule {
   cacheScan(): Promise<string>;
   clearAppCache(): Promise<string>;
   appCache(packageName: string): Promise<string>;
+  autoClean(packages: string): Promise<string>;
+  autoCleanStatus(): Promise<string>;
+  stopAutoClean(): Promise<void>;
 }
 export default TurboModuleRegistry.getEnforcing<Spec>('Security');

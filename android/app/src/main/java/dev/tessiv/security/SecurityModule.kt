@@ -150,6 +150,16 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
     override fun stopDnsMonitor(promise: Promise)=submit(fast,promise) { DnsVpnService.stop(context); null }
     override fun deviceVitals(promise: Promise)=submit(fast,promise) { Vitals.read(context).toString() }
     override fun cacheScan(promise: Promise)=run(promise) { CacheCleaner(context).scan().toString() }
+    override fun autoClean(packages: String, promise: Promise)=submit(fast,promise) {
+        require(packages.length<=60000)
+        val pm=context.packageManager
+        val items=JSONArray(packages).let { list -> (0 until minOf(list.length(),300)).map { list.getString(it) } }.distinct().mapNotNull { pkg ->
+            try { dev.tessiv.security.cleaner.AutoClean.Item(pkg,pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString()) } catch(_: Exception) { null }
+        }
+        JSONObject().put("result",dev.tessiv.security.cleaner.AutoClean.start(context,items)).toString()
+    }
+    override fun autoCleanStatus(promise: Promise)=submit(fast,promise) { dev.tessiv.security.cleaner.AutoClean.status(context).toString() }
+    override fun stopAutoClean(promise: Promise)=submit(fast,promise) { dev.tessiv.security.cleaner.AutoClean.stop(context); null }
     override fun appCache(packageName: String, promise: Promise)=submit(fast,promise) {
         require(packageName.length in 1..255)
         JSONObject().put("packageName",packageName).put("cache",CacheCleaner(context).appCache(packageName) ?: JSONObject.NULL).toString()
