@@ -60,13 +60,16 @@ object AiService {
     /** Set by the React module; receives streamed events. */
     @Volatile var listener: ((JSONObject) -> Unit)? = null
 
-    fun files(context: Context) = ModelFiles(File(context.filesDir, "ai/models"), ModelCatalog.default)
+    private fun totalRam(context: Context) = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem
+    /** The user's chosen model, or the largest one this phone can run. */
+    fun spec(context: Context) = ModelCatalog.byId(db(context).setting("aiModelId", "")) ?: ModelCatalog.recommended(totalRam(context))
+    fun files(context: Context, spec: ModelSpec = spec(context)) = ModelFiles(File(context.filesDir, "ai/models"), spec)
     private fun db(context: Context) = SecurityDatabase.get(context)
     fun enabled(context: Context) = db(context).setting("aiEnabled", "false") == "true"
 
     fun capability(context: Context): Capability {
         val info = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-        return AiCapability.evaluate(info.totalMem, Build.SUPPORTED_ABIS.toList(), Build.VERSION.SDK_INT, runtimeLoadable = true)
+        return AiCapability.evaluate(info.totalMem, Build.SUPPORTED_ABIS.toList(), Build.VERSION.SDK_INT, runtimeLoadable = true, spec = spec(context))
     }
 
     fun status(context: Context): JSONObject {
@@ -92,6 +95,13 @@ object AiService {
             .put("download", JSONObject().put("active", downloading).put("downloaded", if (downloading) downloadProgress.first else files.resumeOffset())
                 .put("total", if (downloading) downloadProgress.second else spec.expectedBytes).put("error", downloadError ?: JSONObject.NULL))
             .put("idleMinutes", db(context).setting("aiIdleMinutes", "5").toIntOrNull() ?: 5)
+            .put("models", org.json.JSONArray(ModelCatalog.all.map { m ->
+                val c = AiCapability.evaluate(info.totalMem, Build.SUPPORTED_ABIS.toList(), Build.VERSION.SDK_INT, true, m)
+                JSONObject().put("id", m.id).put("name", m.name).put("bytes", m.expectedBytes).put("gated", m.gated).put("license", m.license)
+                    .put("supported", c.supported).put("reasons", org.json.JSONArray(c.reasons)).put("installed", files(context, m).installed())
+                    .put("selected", m.id == spec.id).put("recommended", m.id == ModelCatalog.recommended(info.totalMem).id)
+            }))
+            .put("gated", spec.gated)
     }
 
     /** Loads the engine if needed. Called on the worker thread only. */
@@ -103,7 +113,7 @@ object AiService {
         val files = files(context)
         if (!files.installed()) throw IllegalStateException("The model is not installed.")
         val info = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-        AiCapability.canLoadNow(info.availMem)?.let { throw IllegalStateException(it) }
+        AiCapability.canLoadNow(info.availMem, files.spec)?.let { throw IllegalStateException(it) }
         state = EngineState.LOADING; error = null
         val started = SystemClock.elapsedRealtime()
         try {
@@ -226,7 +236,7 @@ object AiService {
         try {
             downloader.download(token) { done, total -> downloadProgress = done to total; progress(done, total) }
             unload()
-            val sha = files.finish(files.spec.expectedBytes)
+            val sha = files.finish(files.spec.expectedBytes, files.spec.sha256)
             recordInstall(context, sha, "huggingface")
         } catch (e: Exception) {
             downloadError = e.message ?: "Download failed."
@@ -239,14 +249,14 @@ object AiService {
         val files = files(context)
         val sha = files.import(input)
         recordInstall(context, sha, "imported")
-        val matches = files.model.length() == files.spec.expectedBytes
+        val matches = files.spec.sha256?.equals(sha, ignoreCase = true) ?: (files.model.length() == files.spec.expectedBytes)
         return JSONObject().put("sha256", sha).put("bytes", files.model.length()).put("matchesCatalog", matches)
     }
 
     private fun recordInstall(context: Context, sha: String, source: String) {
         error = null; downloadError = null; if (state == EngineState.ERROR) state = EngineState.UNLOADED
         db(context).setSetting("aiModel", JSONObject().put("sha256", sha).put("installedAt", System.currentTimeMillis()).put("source", source).toString())
-        db(context).event("system", "neutral", "AI model installed", "${ModelCatalog.default.name} stored in Tessiv's private storage ($source). SHA-256 $sha.")
+        db(context).event("system", "neutral", "AI model installed", "${spec(context).name} stored in Tessiv's private storage ($source). SHA-256 $sha.")
     }
 
     fun delete(context: Context): Boolean {

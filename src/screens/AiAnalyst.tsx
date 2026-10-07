@@ -77,6 +77,22 @@ export default function AiAnalyst() {
       {notice ? <SecurityAlert tone="neutral" title="Model" detail={notice} /> : null}
       {d.error && !d.active ? <SecurityAlert title="Download failed" detail={d.error} /> : null}
 
+      {status.enabled && status.models?.length ? (
+        <>
+          <SectionHeader title="Choose a model" detail="Larger models write better explanations but need more memory." />
+          <Surface>
+            {status.models.map((model) => (
+              <SettingsRow
+                key={model.id}
+                title={`${model.name}${model.selected ? ' · selected' : ''}`}
+                detail={`${formatBytes(model.bytes)} · ${model.license} · ${model.gated ? 'needs a Hugging Face token' : 'no sign-in needed'}${model.recommended ? ' · recommended for this phone' : ''}${model.installed ? ' · installed' : ''}${model.supported ? '' : ` · ${model.reasons.join(' ')}`}`}
+                value={model.selected ? 'Selected' : model.supported ? 'Use' : 'Not supported'}
+                onPress={model.selected || !model.supported || d.active ? undefined : () => void setting('aiModelId', model.id).then(refresh)}
+              />
+            ))}
+          </Surface>
+        </>
+      ) : null}
       <SectionHeader title="Model" />
       <Surface>
         <SettingsRow title="Name" value={m.name} />
@@ -108,7 +124,10 @@ export default function AiAnalyst() {
         <View style={{ gap: 10 }}>
           {!m.installed && !d.active ? (
             <>
-              <Button title={d.downloaded > 0 ? 'Resume download' : 'Download model (about 560 MB)'} onPress={() => setTokenSheet(true)} />
+              <Button
+                title={`${d.downloaded > 0 ? 'Resume download' : 'Download model'} (${formatBytes(m.expectedBytes)})`}
+                onPress={() => (status.gated ? setTokenSheet(true) : void download())}
+              />
               <Button secondary title="Import a model file" onPress={() => void importFile()} />
             </>
           ) : null}
@@ -119,7 +138,7 @@ export default function AiAnalyst() {
               ) : (
                 <Button title={engine === 'loading' ? 'Loading…' : 'Initialize (load into memory)'} disabled={engine === 'loading'} onPress={() => void act(() => NativeSecurity.aiLoad()).then(refresh)} />
               )}
-              <Button secondary title="Update model" disabled={d.active} onPress={() => setTokenSheet(true)} />
+              <Button secondary title="Update model" disabled={d.active} onPress={() => (status.gated ? setTokenSheet(true) : void download())} />
               <Button secondary title="Delete model" onPress={() => setConfirmDelete(true)} />
             </>
           ) : null}
@@ -144,7 +163,7 @@ export default function AiAnalyst() {
 
       <ConfirmationSheet
         visible={tokenSheet}
-        title="Download Gemma 3 1B"
+        title={`Download ${m.name}`}
         detail={'Google requires accepting the Gemma terms before downloading. 1) Sign in at huggingface.co and accept the terms on the model page. 2) Create a read access token in your Hugging Face settings. 3) Paste it here.\n\nThe token is used only for this download and is not saved.'}
         confirmTitle="Start download"
         onClose={() => {

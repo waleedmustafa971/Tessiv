@@ -3,10 +3,14 @@ package dev.tessiv.security.ai
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The downloadable model. Gated by Google's Gemma terms on Hugging Face, so downloads need the user's own token. */
+/**
+ * A downloadable model. [gated] models need the user's own Hugging Face token after accepting the license there.
+ * [sha256] is pinned when the publisher makes it public, so the download is verified rather than trusted.
+ */
 data class ModelSpec(
     val id: String, val name: String, val version: String, val fileName: String,
     val expectedBytes: Long, val url: String, val repository: String, val license: String,
+    val gated: Boolean, val sha256: String?, val minTotalRam: Long, val minFreeRamToLoad: Long,
 )
 
 object ModelCatalog {
@@ -20,7 +24,28 @@ object ModelCatalog {
         url = "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm",
         repository = "https://huggingface.co/litert-community/Gemma3-1B-IT",
         license = "Gemma Terms of Use",
+        gated = true, sha256 = null,
+        // Phones sold as 4 GB report roughly 3.6-3.8 GiB to apps.
+        minTotalRam = 3_500L * 1024 * 1024, minFreeRamToLoad = 1_200L * 1024 * 1024,
     )
+    val gemma4_e2b = ModelSpec(
+        id = "gemma-4-e2b-it",
+        name = "Gemma 4 E2B Instruct",
+        version = "LiteRT-LM CPU build (litert-community/gemma-4-E2B-it-litert-lm)",
+        fileName = "gemma-4-E2B-it.litertlm",
+        // Size and SHA-256 published by the Hugging Face API on 2026-10-07; the repository is not gated.
+        expectedBytes = 2_588_147_712L,
+        url = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
+        repository = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm",
+        license = "Apache 2.0",
+        gated = false, sha256 = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
+        // Phones sold as 6 GB report roughly 5.5-5.8 GiB to apps.
+        minTotalRam = 5_400L * 1024 * 1024, minFreeRamToLoad = 2_600L * 1024 * 1024,
+    )
+    /** Largest first: the first model the device can run is the recommendation. */
+    val all = listOf(gemma4_e2b, gemma3_1b)
+    fun byId(id: String?) = all.firstOrNull { it.id == id }
+    fun recommended(totalRam: Long) = all.firstOrNull { totalRam <= 0 || totalRam >= it.minTotalRam } ?: gemma3_1b
     val default = gemma3_1b
 }
 
@@ -28,22 +53,19 @@ object ModelCatalog {
 data class Capability(val supported: Boolean, val reasons: List<String>)
 
 object AiCapability {
-    // Phones sold as 4 GB report roughly 3.6-3.8 GiB to apps.
-    const val MIN_TOTAL_RAM = 3_500L * 1024 * 1024
-    const val MIN_FREE_RAM_TO_LOAD = 1_200L * 1024 * 1024
     const val STORAGE_HEADROOM = 300L * 1024 * 1024
 
-    fun evaluate(totalRam: Long, abis: List<String>, sdk: Int, runtimeLoadable: Boolean): Capability {
+    fun evaluate(totalRam: Long, abis: List<String>, sdk: Int, runtimeLoadable: Boolean, spec: ModelSpec = ModelCatalog.default): Capability {
         val reasons = mutableListOf<String>()
         if ("arm64-v8a" !in abis) reasons.add("The on-device runtime needs a 64-bit ARM processor (arm64-v8a).")
         if (sdk < 26) reasons.add("Android 8.0 or newer is required.")
-        if (totalRam in 1 until MIN_TOTAL_RAM) reasons.add("A phone with at least 4 GB of RAM is needed; this device reports ${totalRam / (1024 * 1024)} MB.")
+        if (totalRam in 1 until spec.minTotalRam) reasons.add("${spec.name} needs a phone with at least ${Math.round(spec.minTotalRam / 1_000_000_000.0 + 0.4)} GB of RAM; this device reports ${totalRam / (1024 * 1024)} MB.")
         if (!runtimeLoadable) reasons.add("The LiteRT-LM runtime could not be loaded on this device.")
         return Capability(reasons.isEmpty(), reasons)
     }
 
-    fun canLoadNow(availableRam: Long): String? =
-        if (availableRam in 0 until MIN_FREE_RAM_TO_LOAD) "Only ${availableRam / (1024 * 1024)} MB of memory is free. Close some apps and try again." else null
+    fun canLoadNow(availableRam: Long, spec: ModelSpec = ModelCatalog.default): String? =
+        if (availableRam in 0 until spec.minFreeRamToLoad) "Only ${availableRam / (1024 * 1024)} MB of memory is free. Close some apps and try again." else null
 
     fun canDownload(freeStorage: Long, spec: ModelSpec, alreadyDownloaded: Long): String? {
         val needed = spec.expectedBytes - alreadyDownloaded + STORAGE_HEADROOM

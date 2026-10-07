@@ -23,6 +23,19 @@ export type AiStatus = {
   engine: { state: string; loadMillis: number; error: string | null; deviceRamTotal: number; deviceRamAvailable: number };
   download: { active: boolean; downloaded: number; total: number; error: string | null };
   idleMinutes: number;
+  gated: boolean;
+  models: {
+    id: string;
+    name: string;
+    bytes: number;
+    gated: boolean;
+    license: string;
+    supported: boolean;
+    reasons: string[];
+    installed: boolean;
+    selected: boolean;
+    recommended: boolean;
+  }[];
 };
 export type AiTask = 'explain' | 'why' | 'actions' | 'ask' | 'summary' | 'prioritize';
 type AiEvent = { requestId: string; type: 'context' | 'status' | 'token' | 'error' | 'done'; text: string | null; data: unknown };

@@ -119,5 +119,7 @@ global.__aiStatusBase = {
   engine: { state: 'unloaded', loadMillis: 0, error: null, deviceRamTotal: 8e9, deviceRamAvailable: 3e9 },
   download: { active: false, downloaded: 0, total: 584417280, error: null },
   idleMinutes: 5,
+  gated: true,
+  models: [],
 };
 global.__aiStatus = global.__aiStatusBase;

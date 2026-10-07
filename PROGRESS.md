@@ -269,3 +269,10 @@ Status: standard-mode source implemented with local checks; acceptance criteria 
   - Stop: native cancel during prompt processing took about 19 s, so the UI now stops immediately.
 - **Not yet verified on the device:** the last batch of fixes (thinking off, plain text, instant Stop, labels) passed TypeScript, 12 UI and 46 JVM tests but was not rebuilt or installed. Also untested: AI unload/delete on the device, inference with the real Gemma 3 1B (needs the user's Hugging Face token), and the Android 11+ clean-all dialog. The UI dump helper fails while Tessiv's accessibility service is on (MIUI 12).
 - **Left on the test phone:** the stand-in model imported in Tessiv (delete it in AI Security Analyst), `/sdcard/Download/qwen3-0.6b-test.litertlm`, the accessibility service off (turned off for UI automation), the background watch at 1 h, and the screen timeout set to 30 minutes.
+
+## No-login model option - 2026-10-07
+
+- The gated Gemma 3 1B download needs a Hugging Face sign-in, which Claude may not perform with the user's password. The user chose to add **Gemma 4 E2B Instruct** (`litert-community/gemma-4-E2B-it-litert-lm`, Apache-2.0, ungated; 2,588,147,712 bytes; SHA-256 `181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c` pinned from the Hugging Face API). An anonymous request returned a 302 to the public CDN.
+- Multi-model catalog: each model has gated flag, pinned hash (when public), minimum total RAM and free RAM to load. Tessiv recommends the largest model the phone can run (6 GB-class phones get Gemma 4 E2B, 4 GB-class phones Gemma 3 1B). Users can switch models; switching cancels downloads and unloads the engine. Downloads that fail the pinned hash are deleted. The token sheet only appears for gated models.
+- Tests: 47 JVM (catalog recommendation, per-model capability and load checks, hash-mismatch rejection), 13 UI (ungated download without a token), TypeScript.
+- Not verified: an end-to-end Gemma 4 E2B download on the laptop (the network slowed to about 100 KB/s) and inference on a phone with 6 GB or more of RAM.

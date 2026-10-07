@@ -17,12 +17,14 @@ class ModelFiles(private val root: File, val spec: ModelSpec) {
     fun usage() = (root.listFiles()?.sumOf { it.length() } ?: 0L)
 
     /** Verifies the finished partial file and atomically moves it into place. Returns its SHA-256. */
-    fun finish(expectedBytes: Long?): String {
+    fun finish(expectedBytes: Long?, expectedSha256: String? = null): String {
         val part = partial
         if (!part.isFile) throw IOException("No downloaded file to verify.")
         if (expectedBytes != null && part.length() != expectedBytes) throw IOException("Downloaded size ${part.length()} does not match the expected $expectedBytes bytes.")
         if (part.length() < MIN_MODEL_BYTES) throw IOException("The file is too small to be a language model.")
         val hash = sha256(part)
+        // A wrong hash means a corrupted or substituted file; it is deleted rather than kept for resuming.
+        if (expectedSha256 != null && !hash.equals(expectedSha256, ignoreCase = true)) { part.delete(); throw IOException("The downloaded file does not match the published SHA-256 and was discarded.") }
         if (model.exists() && !model.delete()) throw IOException("Could not replace the previous model.")
         if (!part.renameTo(model)) throw IOException("Could not move the model into place.")
         return hash

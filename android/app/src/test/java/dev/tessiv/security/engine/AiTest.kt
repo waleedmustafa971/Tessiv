@@ -34,6 +34,19 @@ class AiTest {
   assertNotNull(AiCapability.canLoadNow(500L*1024*1024));assertNull(AiCapability.canLoadNow(3*gb))
   assertNotNull(AiCapability.canDownload(100L*1024*1024,ModelCatalog.default,0));assertNull(AiCapability.canDownload(10*gb,ModelCatalog.default,0))
  }
+ @Test fun catalogRecommendsTheLargestModelThePhoneCanRun() {
+  val mib=1024L*1024
+  assertEquals(ModelCatalog.gemma4_e2b,ModelCatalog.recommended(7_700*mib)) // 8 GB-class phone
+  assertEquals(ModelCatalog.gemma4_e2b,ModelCatalog.recommended(5_600*mib)) // 6 GB-class phone
+  assertEquals(ModelCatalog.gemma3_1b,ModelCatalog.recommended(3_754*mib))  // 4 GB-class test phone
+  assertFalse(ModelCatalog.gemma4_e2b.gated);assertEquals(64,ModelCatalog.gemma4_e2b.sha256!!.length)
+  assertTrue(ModelCatalog.gemma3_1b.gated);assertNull(ModelCatalog.gemma3_1b.sha256)
+  val small=AiCapability.evaluate(3_754*mib,listOf("arm64-v8a"),29,true,ModelCatalog.gemma4_e2b)
+  assertFalse(small.supported);assertTrue(small.reasons.single().contains("Gemma 4 E2B"))
+  assertTrue(AiCapability.evaluate(3_754*mib,listOf("arm64-v8a"),29,true,ModelCatalog.gemma3_1b).supported)
+  assertNotNull(AiCapability.canLoadNow(2_000*mib,ModelCatalog.gemma4_e2b));assertNull(AiCapability.canLoadNow(2_000*mib,ModelCatalog.gemma3_1b))
+  assertEquals(ModelCatalog.gemma3_1b,ModelCatalog.byId("gemma3-1b-it-int4"));assertNull(ModelCatalog.byId("unknown"))
+ }
  @Test fun sanitizerRemovesSecretsAndIdentifiers() {
   val raw="password: hunter2 token=abc email me at a.b@example.com, key hf_AbCdEfGhIjKlMnOpQrStUv, jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop url https://bank.example/login?session=1 ip 192.168.1.20 call +971 50 123 4567 hash ${"a".repeat(64)}"
   val clean=Sanitizer.text(raw,1000)
@@ -90,7 +103,7 @@ class AiTest {
   assertTrue(kb.search("vpn dns certificate root bootloader accessibility overlay").sumOf{it.text.length}<=1400)
  }
 
- private fun tempSpec(url: String="https://example.invalid/model", bytes: Long=60L*1024*1024)=ModelSpec("t","Test","1","model.litertlm",bytes,url,"repo","license")
+ private fun tempSpec(url: String="https://example.invalid/model", bytes: Long=60L*1024*1024)=ModelSpec("t","Test","1","model.litertlm",bytes,url,"repo","license",false,null,0,0)
  @Test fun modelFilesFinishImportAndDelete() {
   val root=Files.createTempDirectory("tessiv-ai").toFile()
   val files=ModelFiles(root,tempSpec())
@@ -108,6 +121,11 @@ class AiTest {
   assertThrows(IOException::class.java){files.import(big.inputStream(),1000)}
   assertTrue(files.installed())
   assertTrue(files.delete());assertFalse(files.installed());assertEquals(0,files.usage())
+  // A pinned hash that does not match discards the file instead of installing it.
+  files.partial.writeBytes(big)
+  assertThrows(IOException::class.java){files.finish(big.size.toLong(),"0".repeat(64))}
+  assertFalse(files.partial.exists());assertFalse(files.installed())
+  files.partial.writeBytes(big);assertEquals(sha,files.finish(big.size.toLong(),sha.uppercase()))
   root.deleteRecursively()
  }
  @Test fun downloadResumesAndNeverSendsTokenToRedirectHost() {

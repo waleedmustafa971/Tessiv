@@ -74,12 +74,15 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
             // Packages the user keeps out of cache cleaning, comma separated.
             "cacheKeep" -> value.length<=40000 && (value.isEmpty() || value.split(',').all { it.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) })
             "aiIdleMinutes" -> value in setOf("1","5","15","30")
+            "aiModelId" -> dev.tessiv.security.ai.ModelCatalog.byId(value)!=null
             "onboarded","reducedMotion","notifyApplications","notifyChanges","quietHours","aiEnabled" -> value in setOf("true","false")
             else -> false
         })
         db.setSetting(key,value)
         if(key=="retention") db.prune()
         if(key=="aiEnabled" && value=="false") { AiService.cancelDownload(); AiService.unload() }
+        // A different model must never answer with the previous one still loaded.
+        if(key=="aiModelId") { AiService.cancelDownload(); AiService.unload() }
         if(key=="backgroundWatch") { Watch.reschedule(context); db.event("system","neutral",if(value=="off") "Background watch turned off" else "Background watch turned on",if(value=="off") "Changes are only compared when you scan." else "Tessiv asks Android to check for app, access and device changes about every $value hour${if(value=="1") "" else "s"}. Android may delay checks to save battery.") }
         null
     }

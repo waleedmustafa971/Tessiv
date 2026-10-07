@@ -206,7 +206,7 @@ describe('real UI components with test-only native fixtures', () => {
       tree = renderer.create(<SecurityProvider><AiAnalyst /></SecurityProvider>);
     });
     const button = (title: string) => tree!.root.findAllByType(Button).find((b) => b.props.title === title)!;
-    await act(async () => button('Download model (about 560 MB)').props.onPress());
+    await act(async () => button('Download model (557.3 MB)').props.onPress());
     const input = tree!.root.findAll((n) => n.props.accessibilityLabel === 'Hugging Face access token' && n.props.onChangeText)[0];
     expect(input.props.secureTextEntry).toBe(true);
     await act(async () => input.props.onChangeText('hf_exampletoken'));
@@ -224,6 +224,19 @@ describe('real UI components with test-only native fixtures', () => {
     expect(NativeSecurity.aiDelete).not.toHaveBeenCalled();
     await act(async () => tree!.root.findAllByType(Button).filter((b) => b.props.title === 'Delete model').pop()!.props.onPress());
     expect(NativeSecurity.aiDelete).toHaveBeenCalledTimes(1);
+    await act(async () => tree!.unmount());
+    aiFixture({});
+  });
+  test('an ungated model downloads directly without asking for a token', async () => {
+    aiFixture({ enabled: true, gated: false, availability: { state: 'not_installed', available: false, message: 'Download or import the model.' }, model: { ...(global as any).__aiStatusBase.model, name: 'Gemma 4 E2B Instruct', expectedBytes: 2588147712 } });
+    (NativeSecurity.aiDownload as jest.Mock).mockClear();
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<SecurityProvider><AiAnalyst /></SecurityProvider>);
+    });
+    await act(async () => tree!.root.findAllByType(Button).find((b) => b.props.title === 'Download model (2.4 GB)')!.props.onPress());
+    expect(NativeSecurity.aiDownload).toHaveBeenCalledWith('');
+    expect(tree!.root.findAll((n) => n.props.accessibilityLabel === 'Hugging Face access token' && n.props.onChangeText).length).toBe(0);
     await act(async () => tree!.unmount());
     aiFixture({});
   });
