@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import NativeSecurity from '../../specs/NativeSecurity';
-import type { Routes } from '../models';
+import type { DnsAggregate, NetworkRule, Routes } from '../models';
 import {
+  AccessBadge,
   Button,
   EmptyState,
   Label,
@@ -16,6 +17,7 @@ import {
   Surface,
 } from '../components/ui';
 import { useSecurity } from '../state/SecurityProvider';
+import { ACCESS_TYPES, accessState } from '../core/security.cjs';
 export default function AppDetails({
   route,
 }: NativeStackScreenProps<Routes, 'AppDetails'>) {
@@ -26,6 +28,30 @@ export default function AppDetails({
   const [icon, setIcon] = useState('');
   const [hash, setHash] = useState('');
   const [hashing, setHashing] = useState(false);
+  const [lookups, setLookups] = useState<DnsAggregate[] | null>(null);
+  const [appRule, setAppRule] = useState<NetworkRule | undefined>();
+  const loadNetwork = async (live: () => boolean) => {
+    try {
+      const pkg = route.params.packageName;
+      const [rows, status] = await Promise.all([
+        NativeSecurity.dnsActivity(),
+        NativeSecurity.networkStatus(),
+      ]);
+      if (!live()) return;
+      setLookups(
+        (JSON.parse(rows) as DnsAggregate[])
+          .filter((r) => r.packageName === pkg)
+          .sort((a, b) => b.queries - a.queries),
+      );
+      setAppRule(
+        (JSON.parse(status).rules as NetworkRule[]).find(
+          (r) => r.type === 'app' && r.value === pkg,
+        ),
+      );
+    } catch {
+      if (live()) setLookups(null);
+    }
+  };
   useEffect(() => {
     let live = true;
     void NativeSecurity.appIcon(route.params.packageName)
@@ -33,9 +59,11 @@ export default function AppDetails({
         if (live) setIcon(value);
       })
       .catch(() => {});
+    void loadNetwork(() => live);
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.params.packageName]);
   if (!a)
     return (
@@ -47,6 +75,10 @@ export default function AppDetails({
       </Page>
     );
   const trusted = data.trusted.includes(a.packageName);
+  const access = ACCESS_TYPES.flatMap((type) => {
+    const state = accessState(a, type.id);
+    return state ? [{ type, state }] : [];
+  });
   return (
     <Page>
       <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
@@ -128,6 +160,43 @@ export default function AppDetails({
         />
       </Surface>
       <SectionHeader
+        title="Access"
+        detail="Runtime permissions and special access this app requests, as of your last scan."
+      />
+      <Surface>
+        {access.length ? (
+          access.map(({ type, state }) => (
+            <Pressable
+              key={type.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${type.label}, ${state}. Open Android settings`}
+              onPress={() => {
+                void act(() =>
+                  NativeSecurity.openSettings(
+                    type.kind === 'permission' ? `app:${a.packageName}` : type.settings,
+                  ),
+                );
+              }}
+              style={{ padding: 14, gap: 4, borderBottomColor: colors.divider, borderBottomWidth: 0.5 }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+                <Label size={14} weight="500" style={{ flex: 1 }}>
+                  {type.label}
+                </Label>
+                <AccessBadge state={state} />
+              </View>
+              <Label muted size={12}>
+                {type.detail}
+              </Label>
+            </Pressable>
+          ))
+        ) : (
+          <SettingsRow
+            title={a.special ? 'No sensitive access requested' : 'Rescan to read special access'}
+          />
+        )}
+      </Surface>
+      <SectionHeader
         title="Permissions"
         detail="Grant state is a scan-time snapshot; open Android settings to change access."
       />
@@ -187,11 +256,39 @@ export default function AppDetails({
           {hash}
         </Label>
       ) : null}
-      <SectionHeader title="Network activity" />
-      <Label muted>
-        Monitoring unavailable. No destinations or application attribution were
-        inferred.
-      </Label>
+      <SectionHeader
+        title="Network activity"
+        detail="Hostnames this app looked up while the DNS monitor ran."
+      />
+      <Surface>
+        <SettingsRow
+          title="Refuse all lookups from this app"
+          detail="Most connections fail without DNS. Hard-coded addresses and the app's own encrypted DNS are not affected. Applies while the DNS monitor runs."
+          switchValue={appRule !== undefined}
+          onSwitch={(v) => {
+            void act(() => NativeSecurity.setNetworkRule(`app:${a.packageName}`, v)).then(() =>
+              loadNetwork(() => true),
+            );
+          }}
+        />
+        {lookups === null ? (
+          <SettingsRow title="Lookup history unavailable" />
+        ) : lookups.length ? (
+          lookups.slice(0, 30).map((l) => (
+            <SettingsRow
+              key={l.id}
+              title={l.domain}
+              detail={`Last ${new Date(l.lastSeen).toLocaleString()}${l.blocked ? ` · ${l.blocked} refused` : ''}`}
+              value={`${l.queries}`}
+            />
+          ))
+        ) : (
+          <SettingsRow
+            title="No lookups recorded"
+            detail="None observed while the monitor ran, or history was cleared."
+          />
+        )}
+      </Surface>
     </Page>
   );
 }

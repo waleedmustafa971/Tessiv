@@ -12,9 +12,38 @@ test('priority counts exclude informational signals and only user trust marks tr
  assert.equal(appPriority({...app,findings:[{severity:'danger'}]}),'critical');
 });
 test('byte formatting handles unavailable inputs and binary units',()=>{assert.equal(formatBytes(1024),'1.0 KB');assert.equal(formatBytes(0),'0 B');assert.equal(formatBytes(24*1024*1024),'24.0 MB');for(const n of [NaN,Infinity,-1])assert.equal(formatBytes(n),'Unavailable');});
-test('dashboard never reports active protection without available and running VPN',()=>{for(const args of [{vpnAvailable:false,vpnRunning:true},{vpnAvailable:true,vpnRunning:false},{vpnAvailable:false,vpnRunning:false}])assert.equal(protectionStatus({...args,findings:0,lastScan:123}).title,'Monitoring Disabled');assert.equal(protectionStatus({vpnAvailable:true,vpnRunning:true,findings:0,lastScan:1}).title,'Protection Active');assert.equal(protectionStatus({vpnAvailable:false,vpnRunning:false,findings:1,lastScan:1}).title,'Attention Required');});
+test('dashboard reports DNS monitoring only while it runs and never claims full protection',()=>{for(const dnsMonitor of [false,undefined])assert.equal(protectionStatus({dnsMonitor,findings:0,lastScan:123}).title,'Monitoring Disabled');const active=protectionStatus({dnsMonitor:true,findings:0,lastScan:1});assert.equal(active.title,'DNS Monitoring Active');assert.match(active.detail,/does not certify/);assert.equal(protectionStatus({dnsMonitor:true,findings:1,lastScan:1}).title,'Attention Required');const device=protectionStatus({dnsMonitor:false,findings:0,deviceReview:2,lastScan:1});assert.equal(device.title,'Attention Required');assert.match(device.detail,/Device check/);});
 test('severity and category filters remain distinct',()=>{const event={category:'applications',severity:'warning'};assert.equal(eventMatches(event,'applications'),true);assert.equal(eventMatches(event,'warning'),true);assert.equal(eventMatches(event,'critical'),false);assert.equal(eventMatches(event,'network'),false);});
 test('signature database is empty by default; valid harmless fixture is accepted',()=>{assert.equal(parseThreatDatabase(fs.readFileSync('assets/threat-signatures.json','utf8')).signatures.length,0);const fixture={schemaVersion:1,databaseVersion:1,signatures:[{sha256:'a'.repeat(64),label:'Harmless unit-test fixture',source:'https://example.invalid/test-only'}]};assert.equal(parseThreatDatabase(JSON.stringify(fixture)).signatures.length,1);});
 test('signature parser rejects unsupported schemas, duplicates and malformed hashes',()=>{for(const value of ['{','{"schemaVersion":2,"databaseVersion":1,"signatures":[]}',JSON.stringify({schemaVersion:1,databaseVersion:1,signatures:[{sha256:'bad'}]})])assert.throws(()=>parseThreatDatabase(value));const s={sha256:'a'.repeat(64),label:'Fixture',source:'https://example.invalid'};assert.throws(()=>parseThreatDatabase(JSON.stringify({schemaVersion:1,databaseVersion:1,signatures:[s,s]})));});
 test('signature attribution rejects invalid URLs and embedded credentials',()=>{for(const source of ['https://','https://bad host','https://user:pass@example.invalid'])assert.throws(()=>parseThreatDatabase(JSON.stringify({schemaVersion:1,databaseVersion:1,signatures:[{sha256:'a'.repeat(64),label:'Harmless fixture',source}]})));});
 test('aggregation rejects negative counters, floats and overflow',()=>{assert.deepEqual(aggregateTraffic([{uploaded:2,downloaded:3},{uploaded:5,downloaded:8}]),{uploaded:7,downloaded:11});for(const s of [{uploaded:-1,downloaded:0},{uploaded:1.1,downloaded:0},{uploaded:Number.MAX_SAFE_INTEGER,downloaded:0}]){if(s.uploaded===Number.MAX_SAFE_INTEGER)assert.throws(()=>aggregateTraffic([s,{uploaded:1,downloaded:0}]));else assert.throws(()=>aggregateTraffic([s]));}});
+
+test('access state distinguishes allowed, denied, unknown and not requested',()=>{
+ const {accessState,accessCounts,specialAccessScanned,ACCESS_TYPES}=require('../src/core/security.cjs');
+ const app={permissions:[{name:'android.permission.CAMERA',granted:true},{name:'android.permission.RECORD_AUDIO',granted:false}],accessibilityDeclared:true,accessibilityEnabled:false,adminDeclared:true,special:[{id:'overlay',state:'allowed'},{id:'notification_listener',state:'unavailable'}]};
+ assert.equal(accessState(app,'CAMERA'),'allowed');assert.equal(accessState(app,'RECORD_AUDIO'),'denied');
+ assert.equal(accessState(app,'overlay'),'allowed');assert.equal(accessState(app,'notification_listener'),'unavailable');assert.equal(accessState(app,'install_apps'),null);
+ assert.equal(accessState(app,'accessibility'),'denied');assert.equal(accessState(app,'admin'),'unavailable');
+ assert.equal(accessState({...app,accessibilityEnabled:true},'accessibility'),'allowed');
+ assert.equal(accessState({permissions:[],accessibilityDeclared:false},'accessibility'),null);
+ assert.equal(accessState({permissions:[]},'overlay'),null);assert.equal(accessState(app,'nonexistent'),null);
+ assert.deepEqual(accessCounts([app,{...app,special:[{id:'overlay',state:'denied'}]}],'overlay'),{allowed:1,denied:1,unavailable:0});
+ assert.equal(specialAccessScanned([{permissions:[]}]),false);assert.equal(specialAccessScanned([app]),true);
+ assert.equal(new Set(ACCESS_TYPES.map(t=>t.id)).size,ACCESS_TYPES.length);
+ for(const t of ACCESS_TYPES)assert.ok(t.label&&t.detail&&t.settings);
+});
+test('integrity summary counts only known statuses',()=>{
+ const {integritySummary}=require('../src/core/security.cjs');
+ assert.deepEqual(integritySummary(null),{ok:0,review:0,info:0,unavailable:0,total:0});
+ assert.deepEqual(integritySummary({checks:[{status:'ok'},{status:'review'},{status:'review'},{status:'unavailable'},{status:'bogus'}]}),{ok:1,review:2,info:0,unavailable:1,total:4});
+});
+test('traffic rates require valid monotonic counters',()=>{
+ const {trafficRate,formatRate}=require('../src/core/security.cjs');
+ assert.equal(trafficRate({time:0,rx:1000},{time:2000,rx:5000},'rx'),2000);
+ assert.equal(trafficRate(null,{time:1,rx:1},'rx'),null);
+ assert.equal(trafficRate({time:0,rx:5000},{time:1000,rx:10},'rx'),null);
+ assert.equal(trafficRate({time:0,rx:null},{time:1000,rx:10},'rx'),null);
+ assert.equal(trafficRate({time:5,rx:1},{time:5,rx:2},'rx'),null);
+ assert.equal(formatRate(null),'—');assert.equal(formatRate(2048),'2.0 KB/s');
+});

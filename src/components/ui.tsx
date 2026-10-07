@@ -341,6 +341,61 @@ export function PermissionBadge({ granted }: { granted: boolean }) {
     </Text>
   );
 }
+export function AccessBadge({ state }: { state: 'allowed' | 'denied' | 'unavailable' }) {
+  const { colors } = useSecurity();
+  return (
+    <Text
+      style={{
+        color: state === 'allowed' ? colors.text : colors.secondary,
+        fontSize: 12,
+        fontWeight: state === 'allowed' ? '500' : '400',
+      }}
+    >
+      {state === 'allowed' ? 'Allowed' : state === 'denied' ? 'Not allowed' : 'State unknown'}
+    </Text>
+  );
+}
+export function CheckStatus({ status }: { status: string }) {
+  const { colors } = useSecurity();
+  const [label, color] =
+    status === 'ok'
+      ? ['As expected', colors.accent]
+      : status === 'review'
+        ? ['Review', colors.warning]
+        : status === 'info'
+          ? ['Note', colors.secondary]
+          : ['Unavailable', colors.secondary];
+  return <Text style={{ color, fontSize: 12, fontWeight: '500' }}>{label}</Text>;
+}
+export function Chip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useSecurity();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={{
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+        minHeight: 40,
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: selected ? colors.accent : colors.divider,
+        borderRadius: 8,
+      }}
+    >
+      <Label size={13}>{label}</Label>
+    </Pressable>
+  );
+}
 export function EmptyState({
   title,
   detail,

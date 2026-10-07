@@ -4,6 +4,7 @@ export interface Spec extends TurboModule {
   capabilities(): Promise<string>;
   snapshot(): Promise<string>;
   scan(): Promise<string>;
+  integrity(): Promise<string>;
   setSetting(key: string, value: string): Promise<void>;
   setTrusted(packageName: string, trusted: boolean): Promise<void>;
   openSettings(target: string): Promise<void>;
@@ -13,5 +14,11 @@ export interface Spec extends TurboModule {
   deleteFiles(selection: string): Promise<string>;
   clearHistory(): Promise<void>;
   exportDiagnostics(): Promise<void>;
+  networkStatus(): Promise<string>;
+  appTraffic(days: number): Promise<string>;
+  dnsActivity(): Promise<string>;
+  setNetworkRule(target: string, enabled: boolean): Promise<void>;
+  startDnsMonitor(): Promise<string>;
+  stopDnsMonitor(): Promise<void>;
 }
 export default TurboModuleRegistry.getEnforcing<Spec>('Security');

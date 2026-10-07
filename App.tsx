@@ -28,6 +28,7 @@ import Activity, { EventDetails } from './src/screens/Activity';
 import Settings, { Licenses } from './src/screens/Settings';
 import Storage from './src/screens/Storage';
 import Onboarding from './src/screens/Onboarding';
+import DeviceCheck from './src/screens/DeviceCheck';
 const Tabs = createBottomTabNavigator();
 const Stack = createNativeStackNavigator<Routes>();
 function TabScreens() {
@@ -161,6 +162,11 @@ function Application() {
             name="EventDetails"
             component={EventDetails}
             options={{ title: 'Activity details' }}
+          />
+          <Stack.Screen
+            name="DeviceCheck"
+            component={DeviceCheck}
+            options={{ title: 'Device check' }}
           />
           <Stack.Screen
             name="Licenses"

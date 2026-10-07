@@ -36,9 +36,35 @@ jest.mock('../../specs/NativeSecurity', () => ({
       }),
     ),
     openSettings: jest.fn(async () => {}),
+    integrity: jest.fn(async () => JSON.stringify({ time: 1, checks: [], changes: 0 })),
+    networkStatus: jest.fn(async () =>
+      JSON.stringify({
+        running: false,
+        startedAt: 0,
+        queries: 0,
+        blocked: 0,
+        failed: 0,
+        upstream: null,
+        lastError: null,
+        recent: [],
+        rules: [],
+        privateDnsStrict: null,
+        otherVpn: false,
+        attribution: true,
+        traffic: { time: 0, rx: null, tx: null, mobileRx: null, mobileTx: null },
+        usageAccess: false,
+      }),
+    ),
+    dnsActivity: jest.fn(async () => '[]'),
+    appTraffic: jest.fn(async () => JSON.stringify({ available: false, reason: 'usage_access' })),
+    setNetworkRule: jest.fn(async () => {}),
+    startDnsMonitor: jest.fn(async () => 'started'),
+    stopDnsMonitor: jest.fn(async () => {}),
   },
 }));
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
+  // Focus effects run once on mount, matching a screen that is focused for the whole test.
+  useFocusEffect: (effect) => require('react').useEffect(effect, [effect]),
 }));
 global.IS_REACT_ACT_ENVIRONMENT = true;

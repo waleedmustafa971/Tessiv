@@ -20,28 +20,96 @@ function formatBytes(bytes) {
   const i = Math.min(4, Math.floor(Math.log(bytes) / Math.log(1024)));
   return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 }
-function protectionStatus({ vpnAvailable, vpnRunning, findings, lastScan }) {
-  if (findings > 0)
+function protectionStatus({ dnsMonitor = false, findings, deviceReview = 0, lastScan }) {
+  if (findings > 0 || deviceReview > 0)
     return {
       title: 'Attention Required',
       detail:
-        'Review the observed application signals. They do not establish malware.',
+        findings > 0 && deviceReview > 0
+          ? 'Review the observed application signals and device checks. They do not establish malware.'
+          : deviceReview > 0
+            ? 'Some device checks need review. Open Device check for details.'
+            : 'Review the observed application signals. They do not establish malware.',
       tone: 'warning',
     };
-  if (vpnAvailable && vpnRunning)
+  if (dnsMonitor)
     return {
-      title: 'Protection Active',
+      title: 'DNS Monitoring Active',
       detail:
-        'Local network monitoring is operating. This does not certify the device as secure.',
+        'Lookups are observed on this device and your DNS rules are enforced. This does not certify the device as secure.',
       tone: 'safe',
     };
   return {
     title: 'Monitoring Disabled',
     detail: lastScan
-      ? 'Application audit available. Network monitoring is unavailable in this build.'
+      ? 'Application audit available. Start the DNS monitor in Network to observe lookups.'
       : 'Run an application audit to understand your device.',
     tone: 'neutral',
   };
+}
+const ACCESS_TYPES = [
+  { id: 'CAMERA', label: 'Camera', kind: 'permission', permission: 'android.permission.CAMERA', settings: 'permissions', detail: 'Can take photos and record video while permitted.' },
+  { id: 'RECORD_AUDIO', label: 'Microphone', kind: 'permission', permission: 'android.permission.RECORD_AUDIO', settings: 'permissions', detail: 'Can record audio while permitted.' },
+  { id: 'background_location', label: 'Background location', kind: 'special', settings: 'location', detail: 'Can read your location while you are not using the app.' },
+  { id: 'accessibility', label: 'Accessibility', kind: 'role', settings: 'accessibility', detail: 'Can read screen content and act on your behalf.' },
+  { id: 'notification_listener', label: 'Notification access', kind: 'special', settings: 'notification_listener', detail: 'Can read every notification, including message text and one-time codes.' },
+  { id: 'overlay', label: 'Display over apps', kind: 'special', settings: 'overlay', detail: 'Can draw on top of other apps.' },
+  { id: 'install_apps', label: 'Install unknown apps', kind: 'special', settings: 'install_apps', detail: 'Can ask Android to install other apps.' },
+  { id: 'usage_access', label: 'Usage access', kind: 'special', settings: 'usage', detail: 'Can see which apps you use and for how long.' },
+  { id: 'all_files', label: 'All files access', kind: 'special', settings: 'all_files', detail: 'Can read and change all shared storage.' },
+  { id: 'write_settings', label: 'Modify system settings', kind: 'special', settings: 'write_settings', detail: 'Can change system settings such as brightness and ringtones.' },
+  { id: 'admin', label: 'Device admin', kind: 'role', settings: 'security', detail: 'Can enforce lock-screen and wipe policies.' },
+  { id: 'battery_unrestricted', label: 'Unrestricted battery', kind: 'special', settings: 'battery', detail: 'Exempt from battery optimization, so it can do more in the background.' },
+];
+/** allowed | denied | unavailable for apps that request the access; null when the app doesn't request it. */
+function accessState(app, id) {
+  const type = ACCESS_TYPES.find(t => t.id === id);
+  if (!type) return null;
+  if (type.kind === 'permission') {
+    const p = (app.permissions || []).find(x => x.name === type.permission);
+    return p ? (p.granted ? 'allowed' : 'denied') : null;
+  }
+  if (id === 'accessibility' || id === 'admin') {
+    const [enabled, declared] = id === 'accessibility' ? [app.accessibilityEnabled, app.accessibilityDeclared] : [app.adminActive, app.adminDeclared];
+    if (enabled === true) return 'allowed';
+    if (!declared) return null;
+    return enabled === false ? 'denied' : 'unavailable';
+  }
+  if (!Array.isArray(app.special)) return null;
+  const entry = app.special.find(x => x.id === id);
+  return entry ? entry.state : null;
+}
+function accessCounts(apps, id) {
+  const counts = { allowed: 0, denied: 0, unavailable: 0 };
+  for (const app of apps) {
+    const state = accessState(app, id);
+    if (state) counts[state] += 1;
+  }
+  return counts;
+}
+/** Special access needs a rescan with the current build before results exist. */
+function specialAccessScanned(apps) {
+  return apps.some(a => Array.isArray(a.special));
+}
+function integritySummary(integrity) {
+  const summary = { ok: 0, review: 0, info: 0, unavailable: 0, total: 0 };
+  for (const check of (integrity && integrity.checks) || []) {
+    if (summary[check.status] === undefined) continue;
+    summary[check.status] += 1;
+    summary.total += 1;
+  }
+  return summary;
+}
+/** Bytes per second between two TrafficStats snapshots; null when counters are unsupported or reset. */
+function trafficRate(previous, next, key) {
+  if (!previous || !next) return null;
+  const a = previous[key], b = next[key], seconds = (next.time - previous.time) / 1000;
+  if (typeof a !== 'number' || typeof b !== 'number' || !(seconds > 0) || b < a) return null;
+  return (b - a) / seconds;
+}
+function formatRate(bytesPerSecond) {
+  if (bytesPerSecond === null || bytesPerSecond === undefined) return '—';
+  return `${formatBytes(Math.round(bytesPerSecond))}/s`;
 }
 function eventMatches(event, filter) {
   if (filter === 'all') return true;
@@ -102,6 +170,13 @@ function aggregateTraffic(samples) {
   return { uploaded, downloaded };
 }
 module.exports = {
+  ACCESS_TYPES,
+  accessState,
+  accessCounts,
+  specialAccessScanned,
+  integritySummary,
+  trafficRate,
+  formatRate,
   appPriority,
   reviewCount,
   priorityRank,

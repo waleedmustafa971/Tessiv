@@ -20,7 +20,90 @@ export type InstalledApplication = {
   findings: Finding[];
   accessibilityDeclared: boolean;
   adminDeclared: boolean;
+  accessibilityEnabled?: boolean;
+  adminActive?: boolean;
+  /** Absent in snapshots made before special-access collection; rescan to populate. */
+  special?: { id: string; state: AccessState }[];
 };
+export type AccessState = 'allowed' | 'denied' | 'unavailable';
+export type IntegrityCheck = {
+  id: string;
+  title: string;
+  status: 'ok' | 'review' | 'info' | 'unavailable';
+  value: string;
+  detail: string;
+  action: string | null;
+};
+export type IntegrityResult = { time: number; checks: IntegrityCheck[]; changes: number };
+export type TrafficSnapshot = {
+  time: number;
+  rx: number | null;
+  tx: number | null;
+  mobileRx: number | null;
+  mobileTx: number | null;
+};
+export type DnsQuery = {
+  time: number;
+  domain: string;
+  type: string;
+  uid: number;
+  app: string;
+  packageName: string | null;
+  action: 'allowed' | 'blocked' | 'failed';
+  rcode: number | null;
+  addresses: string[];
+  latency: number;
+  rule: string | null;
+};
+export type NetworkRule = {
+  target: string;
+  type: 'domain' | 'app';
+  value: string;
+  label: string;
+  created: number;
+};
+export type NetworkStatus = {
+  running: boolean;
+  startedAt: number;
+  queries: number;
+  blocked: number;
+  failed: number;
+  upstream: string | null;
+  lastError: string | null;
+  recent: DnsQuery[];
+  rules: NetworkRule[];
+  privateDnsStrict: string | null;
+  otherVpn: boolean;
+  attribution: boolean;
+  traffic: TrafficSnapshot;
+  usageAccess: boolean;
+};
+export type DnsAggregate = {
+  id: string;
+  domain: string;
+  uid: number;
+  app: string;
+  packageName: string | null;
+  queries: number;
+  blocked: number;
+  failed: number;
+  firstSeen: number;
+  lastSeen: number;
+  addresses?: string[];
+};
+export type AppUsage = {
+  uid: number;
+  app: string;
+  packageName: string | null;
+  wifiRx: number;
+  wifiTx: number;
+  mobileRx: number;
+  mobileTx: number;
+  total: number;
+};
+export type AppTraffic =
+  | { available: false; reason: string }
+  | { available: true; start: number; end: number; apps: AppUsage[]; unavailableTypes: string[] };
 export type SecurityEvent = {
   id: string;
   time: number;
@@ -34,6 +117,7 @@ export type Snapshot = {
   events: SecurityEvent[];
   settings: Record<string, string>;
   trusted: string[];
+  integrity?: IntegrityResult | null;
 };
 export type Capabilities = {
   mode: string;
@@ -44,6 +128,9 @@ export type Capabilities = {
   abi: string[];
   notifications: boolean;
   vpn: boolean;
+  dnsMonitor?: boolean;
+  integrity?: boolean;
+  backgroundWatch?: boolean;
   appScan: boolean;
   sensorEvents: boolean;
   firewall: boolean;
@@ -64,4 +151,5 @@ export type Routes = {
   Storage: undefined;
   EventDetails: { id: string };
   Licenses: undefined;
+  DeviceCheck: undefined;
 };

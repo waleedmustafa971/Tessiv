@@ -14,7 +14,7 @@ import Network from '../../src/screens/Network';
 import Home from '../../src/screens/Home';
 import NativeSecurity from '../../specs/NativeSecurity';
 describe('real UI components with test-only native fixtures', () => {
-  test('unavailable network state is explicit and opens actual settings bridge', async () => {
+  test('network screen states DNS-only coverage and starts the monitor through the bridge', async () => {
     let tree: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
@@ -23,12 +23,50 @@ describe('real UI components with test-only native fixtures', () => {
         </SecurityProvider>,
       );
     });
-    expect(JSON.stringify(tree!.toJSON())).toContain('Monitoring unavailable');
-    const button = tree!.root.findByType(Button);
+    const text = JSON.stringify(tree!.toJSON());
+    expect(text).toContain('Off');
+    expect(text).toContain('bypass');
+    expect(text).toContain('never intercepts encrypted connections');
+    const start = tree!.root
+      .findAllByType(Button)
+      .find((b) => b.props.title === 'Start DNS monitor')!;
     await act(async () => {
-      button.props.onPress();
+      start.props.onPress();
     });
-    expect(NativeSecurity.openSettings).toHaveBeenCalledWith('vpn');
+    expect(NativeSecurity.startDnsMonitor).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      tree!.unmount();
+    });
+  });
+  test('starting while another VPN is active requires explicit confirmation', async () => {
+    const status = JSON.parse(await NativeSecurity.networkStatus());
+    (NativeSecurity.networkStatus as jest.Mock).mockImplementation(async () =>
+      JSON.stringify({ ...status, otherVpn: true }),
+    );
+    (NativeSecurity.startDnsMonitor as jest.Mock).mockClear();
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SecurityProvider>
+          <Network />
+        </SecurityProvider>,
+      );
+    });
+    const start = tree!.root
+      .findAllByType(Button)
+      .find((b) => b.props.title === 'Start DNS monitor')!;
+    await act(async () => {
+      start.props.onPress();
+    });
+    expect(NativeSecurity.startDnsMonitor).not.toHaveBeenCalled();
+    const confirm = tree!.root
+      .findAllByType(Button)
+      .find((b) => b.props.title === 'Disconnect it and start')!;
+    await act(async () => {
+      confirm.props.onPress();
+    });
+    expect(NativeSecurity.startDnsMonitor).toHaveBeenCalledTimes(1);
+    (NativeSecurity.networkStatus as jest.Mock).mockImplementation(async () => JSON.stringify(status));
     await act(async () => {
       tree!.unmount();
     });

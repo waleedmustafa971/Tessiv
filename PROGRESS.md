@@ -146,3 +146,47 @@ Status: standard-mode source implemented with local checks; acceptance criteria 
 - Added non-debuggable standalone build variant and explicit BuildConfig.DEBUG ReactHost developer support. Added scripts/build-standalone.ps1 and landing/prepare-download.ps1 to verify bundled JS, ARM64 Hermes, signature, and actual SHA-256 before enabling download.
 - Offline assembleStandalone and packageStandalone failed: uncached com.android.tools.lint:lint-gradle:31.12.0. No standalone APK generated. No USB device connected. Download remains explicitly unavailable pending a valid bundled build.
 - Follow landing/README.md for preview/build/check/resume commands. Native compilation, standalone phone launch, public delivery, hosting APK size limits, and visual browser QA remain outstanding.
+
+## Device check, special access, background watch and DNS monitor - 2026-10-07
+
+- Committed the pending standalone build variant and landing page separately as `802dcd3`. Git writes worked in this session; the earlier `.git/index.lock` blocker did not recur.
+- **Device check** (new stack screen, `device/DeviceIntegrity.kt`, `engine/IntegrityRules.kt`, `engine/Attestation.kt`):
+  - Uses public APIs to read screen lock, strong biometrics, storage encryption, security patch age, developer options, USB and wireless debugging, build type/tags, su-path root indicators, user-installed CA certificates, VPN presence, Private DNS mode and HTTP proxy.
+  - Boot state comes from a throwaway hardware-attested EC key with a fresh challenge, generated once per boot. Its certificate chain must verify to a pinned SPKI hash of Google's published attestation roots (RSA key shared by all RSA roots, plus the 2025 ECDSA "Key Attestation CA1"). The roots were fetched from developer.android.com this session.
+  - Software attestation, an unrecognized root or a broken chain yields unavailable or review, never "verified". Play Protect is reported unavailable (no public API). Transitions between checks become `system` timeline events; VPN, Private DNS and biometric changes are excluded as network or user noise.
+- **Special access** (`engine/SpecialAccess.kt`, AppScanner, RiskRules, ScanChanges, Privacy and AppDetails):
+  - Records per-app App Ops state for display over apps, install unknown apps, usage access, modify settings and all-files access. Also records the notification-listener setting (unavailable if Android refuses the read), background location, and battery-optimization exemption.
+  - MODE_DEFAULT resolves through the permission grant, as Android does.
+  - New review rules: install-apps allowed and notification access allowed are moderate. A non-Play app with accessibility enabled plus overlay or notification access is high, and its explanation names legitimate uses.
+  - Special-access transitions are compared between scans. Snapshots without the field never produce events.
+  - The Privacy tab now covers 12 access types, with counts and links to Android settings.
+- **Background watch** (`watch/`):
+  - Off by default. Settings offers 1, 6 or 24 hours, implemented as a persisted framework JobScheduler periodic job (battery-not-low), so no WorkManager dependency was added.
+  - While the process runs, package broadcasts schedule a coalesced check about a minute later.
+  - `PackageManager.getChangedPackages` (boot-count aware) confirms removals; other disappearances stay unreported.
+  - Background runs also re-run device checks. Optional coalesced notifications are lock-screen private, and routine app updates stay silent.
+  - Foreground and background audits are serialized, and SecurityDatabase is now a process singleton.
+- **DNS monitor** (`network/DnsVpnService.kt`, `NetworkMonitor.kt`, `Traffic.kt`, `engine/DnsPacket.kt`, Network tab):
+  - A user-started local VPN that routes only `10.111.222.2/32` and excludes Tessiv's own UID.
+  - Each lookup goes over a protected socket bound to the underlying network, to that network's own resolvers. Replies are matched by server and transaction ID.
+  - Lookups matching user domain rules (including subdomains) or per-app rules get NXDOMAIN. TCP to the resolver address is reset so DoT probes and DNS-over-TCP fail fast.
+  - App attribution uses `getConnectionOwnerUid`.
+  - Recent lookups are kept in memory; per-app/domain aggregates are batched into `network_connection` every 15 seconds; rules live in `firewall_rule`.
+  - The UI confirms before replacing another active VPN, warns when strict Private DNS bypasses the monitor, and states DoH and hard-coded-address limits. `VpnService.prepare()` is called only on explicit start, because it silently replaces another VPN for an already-approved app.
+  - Live device throughput comes from TrafficStats. Per-app Wi-Fi/mobile totals come from NetworkStatsManager after the user grants Usage access.
+  - The dashboard says "DNS Monitoring Active", not "Protection Active".
+- Verification in this session:
+  - `npm run build` (TypeScript) passed.
+  - `npm test`: 14 Node/SQLite tests passed.
+  - `scripts/native-tests.ps1`: 29 Kotlin JVM tests passed (15 new). They cover DER and attestation parsing, truncation rejection, the real Google RSA root pin and chain path, integrity statuses and transitions, App Ops mode semantics, special-access rules and changes, confirmed removals, DNS parse/refusal/compression bounds, domain validation, IPv4/IPv6 UDP checksums and TCP reset construction.
+  - `native-tests.ps1 -CompileAndroid` compiled the device and network collectors against API 36.
+  - `npm run test:ui`: 5 component tests passed. The old unavailable-network test was replaced by DNS-coverage and VPN-coexistence confirmation tests.
+  - Gradle `:app:assembleDebug` for arm64 succeeded (2m32s, codegen regenerated). The APK is 62,050,541 bytes, SHA-256 `6e2c7d0657cd531768741a91a6042129219f1cb453aa0dca1f768fa43dbd7a98`. The merged manifest contains both services and the new permissions.
+- **Not verified on a device.** No phone was connected over ADB this session, so the new APK was not installed. Outstanding device tests:
+  - Attestation result on the Xiaomi.
+  - Readability of the notification-listener and `adb_wifi_enabled` settings on Android 15.
+  - VPN consent, start/stop/revoke, real lookup forwarding and attribution, NXDOMAIN blocking.
+  - Private DNS automatic versus strict behaviour.
+  - Usage access flow and NetworkStatsManager totals.
+  - JobScheduler timing under HyperOS; notifications.
+  - Battery and network-change behaviour while the monitor runs.

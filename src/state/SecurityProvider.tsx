@@ -43,6 +43,8 @@ type Value = {
   reduced: boolean;
   refresh: () => Promise<void>;
   scan: () => Promise<void>;
+  checking: boolean;
+  checkDevice: () => Promise<void>;
   setting: (key: string, value: string) => Promise<void>;
   trust: (pkg: string, value: boolean) => Promise<void>;
   act: <T>(fn: () => Promise<T>) => Promise<T | undefined>;
@@ -53,6 +55,7 @@ export function SecurityProvider({ children }: { children: React.ReactNode }) {
   const [caps, setCaps] = useState<Capabilities | null>(null);
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [systemReduced, setSystemReduced] = useState(false);
@@ -116,6 +119,17 @@ export function SecurityProvider({ children }: { children: React.ReactNode }) {
     setScanning(false);
     busy.current = false;
   }, [act]);
+  const checkDevice = useCallback(async () => {
+    setChecking(true);
+    const result = await act(() => NativeSecurity.integrity());
+    if (result && mounted.current) {
+      setData((d) => ({ ...d, integrity: JSON.parse(result) }));
+      // A check can add change events to the timeline.
+      const snapshot = await act(() => NativeSecurity.snapshot());
+      if (snapshot && mounted.current) setData(JSON.parse(snapshot));
+    }
+    if (mounted.current) setChecking(false);
+  }, [act]);
   const setting = useCallback(
     async (key: string, value: string) => {
       const result = await act(async () => {
@@ -151,6 +165,8 @@ export function SecurityProvider({ children }: { children: React.ReactNode }) {
         reduced: systemReduced || data.settings.reducedMotion === 'true',
         refresh,
         scan,
+        checking,
+        checkDevice,
         setting,
         trust,
         act,

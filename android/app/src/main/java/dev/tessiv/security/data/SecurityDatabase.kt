@@ -8,7 +8,12 @@ import org.json.JSONObject
 import java.util.UUID
 import dev.tessiv.security.engine.ObservedChange
 
-class SecurityDatabase(context: Context) : SQLiteOpenHelper(context, "tessiv.db", null, 1) {
+class SecurityDatabase private constructor(context: Context) : SQLiteOpenHelper(context, "tessiv.db", null, 1) {
+    companion object {
+        @Volatile private var instance: SecurityDatabase? = null
+        /** One helper per process: the React module, background job and VPN service share a connection instead of contending for locks. */
+        fun get(context: Context): SecurityDatabase = instance ?: synchronized(this) { instance ?: SecurityDatabase(context.applicationContext).also { instance = it } }
+    }
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE installed_application (package TEXT PRIMARY KEY, name TEXT NOT NULL, updated INTEGER NOT NULL, data TEXT NOT NULL)")
@@ -75,10 +80,42 @@ class SecurityDatabase(context: Context) : SQLiteOpenHelper(context, "tessiv.db"
     fun snapshot(): JSONObject {
         prune()
         val settings=JSONObject()
-        readableDatabase.rawQuery("SELECT key,value FROM application_settings",null).use { c -> while(c.moveToNext()) settings.put(c.getString(0),c.getString(1)) }
+        // Large internal records are exposed separately rather than through the string settings map.
+        readableDatabase.rawQuery("SELECT key,value FROM application_settings WHERE key NOT IN ('integrity','attestationCache')",null).use { c -> while(c.moveToNext()) settings.put(c.getString(0),c.getString(1)) }
         return JSONObject().put("apps",array("installed_application","ORDER BY name COLLATE NOCASE"))
             .put("events",array("security_event","ORDER BY time DESC LIMIT 500"))
             .put("settings",settings).put("trusted",JSONArray(trusted().toList()))
+            .put("integrity",setting("integrity","").takeIf { it.isNotEmpty() }?.let { try { JSONObject(it) } catch(_: Exception) { null } } ?: JSONObject.NULL)
+    }
+    fun rules(): JSONArray {
+        val rows=JSONArray()
+        readableDatabase.rawQuery("SELECT data FROM firewall_rule WHERE enabled=1 ORDER BY target",null).use { c -> while(c.moveToNext()) { try { rows.put(JSONObject(c.getString(0))) } catch(_: Exception) {} } }
+        return rows
+    }
+    fun setRule(target: String, enabled: Boolean, data: JSONObject) {
+        if(enabled) writableDatabase.insertWithOnConflict("firewall_rule",null,ContentValues().apply { put("id",target);put("target",target);put("enabled",1);put("data",data.toString()) },SQLiteDatabase.CONFLICT_REPLACE)
+        else writableDatabase.delete("firewall_rule","target=?",arrayOf(target))
+    }
+    /** Merges in-memory DNS aggregates into network_connection rows in one transaction. */
+    fun mergeConnections(rows: List<JSONObject>) {
+        if(rows.isEmpty()) return
+        val db=writableDatabase
+        db.beginTransaction()
+        try {
+            for(row in rows) {
+                val id=row.getString("id")
+                val existing=db.rawQuery("SELECT data FROM network_connection WHERE id=?",arrayOf(id)).use { c -> if(c.moveToFirst()) try { JSONObject(c.getString(0)) } catch(_: Exception) { null } else null }
+                if(existing!=null) for(key in listOf("queries","blocked","failed")) row.put(key,existing.optLong(key)+row.optLong(key))
+                if(existing!=null) row.put("firstSeen",minOf(existing.optLong("firstSeen",row.getLong("firstSeen")),row.getLong("firstSeen")))
+                db.insertWithOnConflict("network_connection",null,ContentValues().apply { put("id",id);put("first_seen",row.getLong("firstSeen"));put("last_seen",row.getLong("lastSeen"));put("destination",row.getString("domain"));put("data",row.toString()) },SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+    fun connections(limit: Int): JSONArray {
+        val rows=JSONArray()
+        readableDatabase.rawQuery("SELECT data FROM network_connection ORDER BY last_seen DESC LIMIT ?",arrayOf(limit.coerceIn(1,5000).toString())).use { c -> while(c.moveToNext()) { try { rows.put(JSONObject(c.getString(0))) } catch(_: Exception) {} } }
+        return rows
     }
     fun clearHistory() { writableDatabase.beginTransaction(); try { for(t in listOf("security_event","network_connection","traffic_sample")) writableDatabase.delete(t,null,null); writableDatabase.setTransactionSuccessful() } finally { writableDatabase.endTransaction() } }
 }

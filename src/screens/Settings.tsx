@@ -20,20 +20,21 @@ export default function Settings() {
   const nav = useNavigation<NativeStackNavigationProp<Routes>>();
   const [clear, setClear] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const watch = data.settings.backgroundWatch ?? 'off';
   const set = (key: string, value: string) => {
     void setting(key, value);
   };
   const open = (target: string) => {
     void act(() => NativeSecurity.openSettings(target));
   };
-  async function notifications(value: boolean) {
+  async function notifications(value: boolean, key = 'notifyApplications') {
     if (value && Platform.OS === 'android' && Number(Platform.Version) >= 33) {
       const granted = await PermissionsAndroid.request(
         PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
       );
       if (granted !== PermissionsAndroid.RESULTS.GRANTED) return;
     }
-    await setting('notifyApplications', String(value));
+    await setting(key, String(value));
     await refresh();
   }
   return (
@@ -41,17 +42,39 @@ export default function Settings() {
       <SectionHeader title="Monitoring" />
       <Surface>
         <SettingsRow
-          title="Network monitoring"
-          detail="Unavailable: forwarding engine incomplete"
-          value="Off"
+          title="DNS monitor"
+          detail="Start, stop and manage rules on the Network tab."
+          onPress={() => nav.navigate('Main', { screen: 'Network' } as never)}
         />
         <SettingsRow
-          title="Background operation"
-          detail="No continuous monitoring service runs in this build."
+          title="Background watch"
+          detail="Periodically compares apps, permissions, special access and device checks, and records what changed. Android and HyperOS decide exact timing and may delay checks to save battery."
+          value={watch === 'off' ? 'Off' : `Every ${watch}h`}
         />
+        <View style={{ flexDirection: 'row', gap: 8, padding: 16, flexWrap: 'wrap' }}>
+          {(['off', '1', '6', '24'] as const).map((v) => (
+            <View key={v} style={{ minWidth: 64 }}>
+              <Button
+                title={v === 'off' ? 'Off' : `${v}h`}
+                secondary={watch !== v}
+                onPress={() => set('backgroundWatch', v)}
+              />
+            </View>
+          ))}
+        </View>
+        {watch !== 'off' ? (
+          <SettingsRow
+            title="Last background check"
+            value={
+              data.settings.lastBackgroundCheck
+                ? new Date(Number(data.settings.lastBackgroundCheck)).toLocaleString()
+                : 'Not run yet'
+            }
+          />
+        ) : null}
         <SettingsRow
           title="Android battery settings"
-          detail="Review HyperOS behavior without disabling unrelated protections."
+          detail="If background checks never run, allow Tessiv to run without battery restrictions."
           onPress={() => open('battery')}
         />
       </Surface>
@@ -63,6 +86,14 @@ export default function Settings() {
           switchValue={data.settings.notifyApplications === 'true'}
           onSwitch={(value) => {
             void act(() => notifications(value));
+          }}
+        />
+        <SettingsRow
+          title="Observed changes"
+          detail="One coalesced notification when a background check finds new apps, access changes or device setting changes. Routine app updates stay silent."
+          switchValue={data.settings.notifyChanges === 'true'}
+          onSwitch={(value) => {
+            void act(() => notifications(value, 'notifyChanges'));
           }}
         />
         <SettingsRow
@@ -108,7 +139,7 @@ export default function Settings() {
           detail="Change trust in application details."
         />
         <SettingsRow
-          title="Clear event and network history"
+          title="Clear event and DNS history"
           onPress={() => setClear(true)}
         />
       </Surface>
@@ -124,9 +155,13 @@ export default function Settings() {
           detail="Version 1 schema. No fictitious signatures or automatic downloads."
         />
         <SettingsRow
-          title="Firewall rules"
-          detail="Unavailable until real enforcement is validated."
-          value="Inactive"
+          title="DNS rules"
+          detail="Refuse lookups for domains or whole apps while the DNS monitor runs. Manage them on the Network tab."
+        />
+        <SettingsRow
+          title="Connection firewall"
+          detail="Blocking by IP address or connection requires a full forwarding engine, which is not built yet."
+          value="Unavailable"
         />
       </Surface>
       <SectionHeader title="Appearance" />
@@ -170,7 +205,10 @@ export default function Settings() {
               : 'Not detected'
           }
         />
-        <SettingsRow title="VPN state" value="Unavailable" />
+        <SettingsRow
+          title="VPN mode"
+          detail="DNS-only: just Tessiv's private resolver address is routed through the VPN."
+        />
         {Object.entries(caps?.advanced ?? {}).map(([mode, state]) => (
           <SettingsRow key={mode} title={mode} detail={state} />
         ))}

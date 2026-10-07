@@ -1,67 +1,72 @@
 package dev.tessiv.security
 import android.app.Activity
-import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.admin.DevicePolicyManager
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
+import android.net.VpnService
 import android.os.Build
 import android.provider.Settings
 import android.util.Base64
-import androidx.core.app.NotificationCompat
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.annotations.ReactModule
 import dev.tessiv.security.data.SecurityDatabase
+import dev.tessiv.security.device.DeviceIntegrity
 import dev.tessiv.security.engine.AppScanner
-import dev.tessiv.security.engine.ScanChanges
+import dev.tessiv.security.engine.Dns
+import dev.tessiv.security.network.DnsVpnService
+import dev.tessiv.security.network.NetworkMonitor
+import dev.tessiv.security.network.Traffic
 import dev.tessiv.security.specs.NativeSecuritySpec
+import dev.tessiv.security.watch.AuditRunner
+import dev.tessiv.security.watch.Watch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.util.Calendar
 import java.util.concurrent.Executors
 
 @ReactModule(name="Security")
 class SecurityModule(private val context: ReactApplicationContext) : NativeSecuritySpec(context), ActivityEventListener {
     private val executor=Executors.newSingleThreadExecutor()
-    private val db=SecurityDatabase(context)
+    // Status polling must not queue behind a multi-second audit on the main executor.
+    private val fast=Executors.newSingleThreadExecutor()
+    private val db=SecurityDatabase.get(context)
     private val scanner=AppScanner(context)
     private val storage=StorageAccess(context)
     private var pending: Promise?=null
     private var pendingRequest=0
     init { context.addActivityEventListener(this) }
     override fun getName()="Security"
-    private fun run(promise: Promise, block: () -> Any?) { executor.execute { try { promise.resolve(block()) } catch(_: Exception) { promise.reject("SECURITY_OPERATION_FAILED","Operation unavailable or access denied. No result was inferred.") } } }
+    private fun run(promise: Promise, block: () -> Any?) = submit(executor,promise,block)
+    private fun submit(target: java.util.concurrent.ExecutorService, promise: Promise, block: () -> Any?) { target.execute { try { promise.resolve(block()) } catch(_: Exception) { promise.reject("SECURITY_OPERATION_FAILED","Operation unavailable or access denied. No result was inferred.") } } }
     private fun caps()=JSONObject()
         .put("mode","STANDARD").put("manufacturer",Build.MANUFACTURER).put("model",Build.MODEL)
         .put("android",Build.VERSION.RELEASE).put("api",Build.VERSION.SDK_INT).put("abi",JSONArray(Build.SUPPORTED_ABIS.toList()))
-        .put("appScan",true).put("vpn",false).put("sensorEvents",false).put("firewall",false)
+        .put("appScan",true).put("vpn",true).put("dnsMonitor",true).put("sensorEvents",false).put("firewall",false)
+        .put("integrity",true).put("backgroundWatch",true)
         .put("notifications",(context.getSystemService(NotificationManager::class.java)).areNotificationsEnabled())
         .put("advanced",JSONObject().put("ADB_ASSISTED","Not implemented or verified").put("SHIZUKU_ASSISTED","Not implemented or verified").put("ROOT_ASSISTED","Not implemented; no root requested"))
     override fun capabilities(promise: Promise)=run(promise) { caps().toString() }
     override fun snapshot(promise: Promise)=run(promise) { db.snapshot().toString() }
-    override fun scan(promise: Promise)=run(promise) {
-        val result=scanner.scan(); val apps=result.getJSONArray("apps")
-        val previous=db.array("installed_application")
-        db.saveScan(apps,ScanChanges.compare(previous,apps,db.setting("lastScan","").isNotEmpty()))
-        db.setSetting("unreadablePackages",result.getInt("unreadablePackages").toString())
-        val trusted=db.trusted()
-        val review=(0 until apps.length()).count { val a=apps.getJSONObject(it); val f=a.getJSONArray("findings"); (0 until f.length()).any { f.getJSONObject(it).optString("severity") in setOf("warning","danger") } && a.getString("packageName") !in trusted }
-        db.event("applications",if(review>0) "warning" else "neutral","Application scan completed","${apps.length()} accessible applications analyzed; $review require review; ${result.getInt("unreadablePackages")} unreadable. No malware verdict implied.")
-        if(review>0) notifyReview(review)
-        db.snapshot().toString()
-    }
+    override fun scan(promise: Promise)=run(promise) { AuditRunner.run(context, background=false); db.snapshot().toString() }
+    override fun integrity(promise: Promise)=run(promise) { DeviceIntegrity(context).check().toString() }
     override fun setSetting(key: String, value: String, promise: Promise)=run(promise) {
         require(when(key) {
             "theme" -> value in setOf("system","light","dark")
             "retention" -> value in setOf("1","7","30","90")
-            "onboarded","reducedMotion","notifyApplications","quietHours" -> value in setOf("true","false")
+            "backgroundWatch" -> value in Watch.intervals
+            "onboarded","reducedMotion","notifyApplications","notifyChanges","quietHours" -> value in setOf("true","false")
             else -> false
         })
-        db.setSetting(key,value); if(key=="retention") db.prune(); null
+        db.setSetting(key,value)
+        if(key=="retention") db.prune()
+        if(key=="backgroundWatch") { Watch.reschedule(context); db.event("system","neutral",if(value=="off") "Background watch turned off" else "Background watch turned on",if(value=="off") "Changes are only compared when you scan." else "Tessiv asks Android to check for app, access and device changes about every $value hour${if(value=="1") "" else "s"}. Android may delay checks to save battery.") }
+        null
     }
     override fun setTrusted(packageName: String, trusted: Boolean, promise: Promise)=run(promise) {
         require(packageName.length in 1..255)
@@ -85,6 +90,19 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
                     target=="battery" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
                     target=="notifications" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName)
                     target=="vpn" -> Intent(Settings.ACTION_VPN_SETTINGS)
+                    target=="security" -> Intent(Settings.ACTION_SECURITY_SETTINGS)
+                    target=="developer" -> Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                    target=="network" -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
+                    target=="update" -> Intent("android.settings.SYSTEM_UPDATE_SETTINGS")
+                    target=="lock" -> Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)
+                    target=="accessibility" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    target=="overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                    target=="install_apps" -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                    target=="usage" -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                    target=="notification_listener" -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                    target=="write_settings" -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
+                    target=="all_files" && Build.VERSION.SDK_INT>=30 -> Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                    target=="location" -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
                     else -> throw IllegalArgumentException("Unknown destination")
                 }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 if(intent.resolveActivity(context.packageManager)!=null) context.startActivity(intent)
@@ -93,6 +111,35 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
             } catch(_: Exception) { promise.reject("SETTINGS_UNAVAILABLE","Android settings could not be opened.") }
         }
     }
+    override fun networkStatus(promise: Promise)=submit(fast,promise) { NetworkMonitor.status(context).toString() }
+    override fun appTraffic(days: Double, promise: Promise)=submit(fast,promise) {
+        val span=days.toInt().coerceIn(1,30)
+        val start=Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0);add(Calendar.DAY_OF_YEAR,-(span-1)) }.timeInMillis
+        Traffic.appUsage(context,start,System.currentTimeMillis()).toString()
+    }
+    override fun dnsActivity(promise: Promise)=submit(fast,promise) { NetworkMonitor.flush(context); db.connections(1000).toString() }
+    override fun setNetworkRule(target: String, enabled: Boolean, promise: Promise)=submit(fast,promise) {
+        val type=target.substringBefore(':'); val raw=target.substringAfter(':',"")
+        val value=when(type) {
+            "domain" -> Dns.normalizeDomain(raw)
+            "app" -> raw.takeIf { it.length in 1..255 && (!enabled || try { context.packageManager.getApplicationInfo(it,0); true } catch(_: Exception) { false }) }
+            else -> null
+        } ?: throw IllegalArgumentException("Invalid rule")
+        val label=if(type=="app") try { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(value,0)).toString() } catch(_: Exception) { value } else value
+        db.setRule("$type:$value",enabled,JSONObject().put("target","$type:$value").put("type",type).put("value",value).put("label",label).put("created",System.currentTimeMillis()))
+        NetworkMonitor.loadRules(context)
+        db.event("network","neutral",if(enabled) "DNS rule added" else "DNS rule removed",if(type=="app") "Lookups from $label ${if(enabled) "are now refused" else "are allowed again"}. Connections to hard-coded addresses are not affected." else "$value and its subdomains ${if(enabled) "are now refused" else "are allowed again"}.")
+        null
+    }
+    override fun startDnsMonitor(promise: Promise) {
+        context.runOnUiQueueThread {
+            // prepare() is only called after the user asked to start: for a previously approved app it replaces any active VPN.
+            val consent=try { VpnService.prepare(context) } catch(_: Exception) { promise.reject("VPN_UNAVAILABLE","Android VPN service is unavailable."); return@runOnUiQueueThread }
+            if(consent==null) { DnsVpnService.start(context); promise.resolve("started") }
+            else picker(803,consent,promise)
+        }
+    }
+    override fun stopDnsMonitor(promise: Promise)=submit(fast,promise) { DnsVpnService.stop(context); null }
     private fun picker(request: Int, intent: Intent, promise: Promise) {
         context.runOnUiQueueThread {
             val activity=context.currentActivity
@@ -106,12 +153,16 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
     override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
         if(requestCode!=pendingRequest) return
         val promise=pending ?: return; pending=null; pendingRequest=0
+        if(requestCode==803) {
+            if(resultCode==Activity.RESULT_OK) { DnsVpnService.start(context); promise.resolve("started") } else promise.resolve("denied")
+            return
+        }
         val uri=data?.data
         if(resultCode!=Activity.RESULT_OK || uri==null) { promise.resolve(if(requestCode==801) "{\"files\":[],\"cancelled\":true}" else null); return }
         run(promise) {
             if(requestCode==801) storage.inspect(uri).toString()
             else {
-                val diagnostic=caps().put("version","0.1.0").put("build",1).put("vpnState","unavailable").put("databaseVersion",1).put("containsPersonalLogs",false)
+                val diagnostic=caps().put("version","0.1.0").put("build",1).put("vpnState",if(NetworkMonitor.running) "dns_monitor_running" else "stopped").put("databaseVersion",1).put("containsPersonalLogs",false)
                 context.contentResolver.openOutputStream(uri,"wt")?.use { it.write(diagnostic.toString(2).toByteArray(Charsets.UTF_8)) } ?: throw IllegalStateException("Export failed")
                 null
             }
@@ -123,23 +174,10 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
         val result=storage.delete(JSONArray(selection)); db.event("system","neutral","Selected file cleanup completed","Recovered ${result.getLong("recovered")} bytes. Review per-file results for failures."); result.toString()
     }
     override fun clearHistory(promise: Promise)=run(promise) { db.clearHistory(); null }
-    private fun notifyReview(count: Int) {
-        if(db.setting("notifyApplications","false")!="true") return
-        val hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        if(db.setting("quietHours","false")=="true" && (hour>=22 || hour<7)) return
-        if(Build.VERSION.SDK_INT>=33 && context.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED) return
-        val nm=context.getSystemService(NotificationManager::class.java)
-        if(!nm.areNotificationsEnabled()) return
-        // Coalesced scan notification, no personal package names in lock-screen content.
-        nm.createNotificationChannel(NotificationChannel("application_review","Application review",NotificationManager.IMPORTANCE_DEFAULT))
-        val intent=android.app.PendingIntent.getActivity(context,0,Intent(context,MainActivity::class.java),android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
-        nm.notify(101,NotificationCompat.Builder(context,"application_review").setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Application review available").setContentText("$count applications have explainable review signals.")
-            .setContentIntent(intent).setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build())
-    }
     override fun invalidate() {
         context.removeActivityEventListener(this)
         pending?.reject("MODULE_CLOSED","Picker interrupted."); pending=null
-        executor.execute { db.close() }; executor.shutdown(); super.invalidate()
+        // The database is a process singleton shared with the VPN service and background job, so it stays open.
+        executor.shutdown(); fast.shutdown(); super.invalidate()
     }
 }

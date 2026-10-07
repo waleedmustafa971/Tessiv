@@ -7,7 +7,14 @@ Principle: show what was observed, why it matters, and the supported action. Per
 - Native risk rules now distinguish informational, moderate, and high review priority. Requested capabilities alone remain informational; granted SMS reading, active accessibility and device administration receive contextual review explanations. A combined high-priority rule explicitly distinguishes requested overlay capability from confirmed authorization.
 - Home shows mutually exclusive app priority counts, including explicit user trust and a separate no-rule-findings category. Informational-only apps do not trigger review notifications or counts. Existing snapshots require a rescan.
 - Audit comparisons persist permission-request/grant changes, installation-source changes, update metadata, visible signing history, and accessibility/admin state changes atomically with the replacement snapshot. First audits establish a baseline; disappearing packages do not prove uninstallation. Old snapshots without role fields do not invent changes.
-- These comparisons run during audits. Continuous package-change broadcasts/WorkManager scheduling and background permission watching are not implemented yet.
+- Comparisons now also run in the optional background watch (JobScheduler), including special access and device checks. Removals are reported only when Android's changed-package list confirms them.
+
+## Delivered 2026-10-07 (source and debug build; device tests pending)
+
+- Device check: public-API observations plus hardware key attestation verified against pinned Google roots.
+- Special access audit: App Ops state per app, new review rules, transitions, Privacy tab coverage.
+- Background watch: persisted periodic job, package-broadcast coalescing while running, confirmed removals, coalesced notifications.
+- DNS monitor: DNS-only local VPN with app attribution, domain and app rules (NXDOMAIN), live device throughput, per-app data totals via Usage access.
 
 ## Network dependency gate
 
@@ -19,10 +26,10 @@ Before enabling Network/Firewall: pin and audit engine/submodule revisions and l
 
 ## Remaining increments
 
-1. Local VPN monitor and connection persistence, then enforced per-app/IP firewall. Validate Wi-Fi/mobile/roaming/temporary policies individually; do not expose unsupported allow-once/ask/background controls.
-2. Package change worker and role/permission watchdog, with capability-specific observations and notification coalescing.
-3. Device integrity: public API observations for screen lock, encryption, patch date, developer/ADB settings, active network/VPN, Private DNS and proxy; mark restricted Play Protect, bootloader, CA and root information unavailable where not reliably obtainable.
-4. Privacy and special access sections: overlays, notification listeners, unknown-source installation, location; no clipboard scraping or invented camera/microphone history.
+1. Device-test the DNS monitor first. Then build connection-level monitoring and an enforced per-app/IP firewall on a full forwarding engine. Validate Wi-Fi/mobile/roaming/temporary policies individually; do not expose unsupported allow-once/ask/background controls.
+2. Package change worker and role/permission watchdog: implemented as the background watch. HyperOS timing and battery behaviour still need device measurement.
+3. Device integrity: implemented, including user-CA listing and attested bootloader state. Possible follow-ups: an optional online attestation revocation check (only with user consent), and the Wi-Fi security type.
+4. Privacy and special access sections: implemented. No clipboard scraping or invented camera/microphone history.
 5. Local DNS allow/block rules and authenticated threat-feed updates. Encrypted DNS/domain attribution limits must stay visible. Reputation sources and geo/ASN lookups require provenance and a privacy-conscious update mechanism.
 6. Local traffic baselines and configurable anomaly detection after reliable byte/app/screen/network observations exist; insufficient baseline is unavailable, not safe. Alerts describe unusual uploads, not stolen files.
 7. APK inspection through user-selected readable files, signer/history comparisons and sideload review. No automatic uploads.

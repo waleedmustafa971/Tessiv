@@ -3,23 +3,36 @@ import { FlatList, Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import NativeSecurity from '../../specs/NativeSecurity';
-import type { Routes } from '../models';
+import type { InstalledApplication, Routes } from '../models';
 import {
+  AccessBadge,
   Button,
+  Chip,
   EmptyState,
   Label,
-  PermissionBadge,
   SectionHeader,
 } from '../components/ui';
 import { useSecurity } from '../state/SecurityProvider';
+import {
+  ACCESS_TYPES,
+  accessCounts,
+  accessState,
+  specialAccessScanned,
+} from '../core/security.cjs';
+
+const order = { allowed: 0, unavailable: 1, denied: 2 } as const;
 export default function Privacy() {
   const { data, colors, act } = useSecurity();
   const nav = useNavigation<NativeStackNavigationProp<Routes>>();
-  const [sensor, setSensor] = useState('CAMERA');
-  const permission = `android.permission.${sensor}`;
-  const apps = data.apps.filter((a) =>
-    a.permissions.some((p) => p.name === permission),
-  );
+  const [selected, setSelected] = useState('CAMERA');
+  const type = ACCESS_TYPES.find((t) => t.id === selected)!;
+  const apps = data.apps
+    .map((a) => ({ app: a, state: accessState(a, selected) }))
+    .filter((x): x is { app: InstalledApplication; state: 'allowed' | 'denied' | 'unavailable' } => x.state !== null)
+    .sort((a, b) => order[a.state] - order[b.state] || a.app.name.localeCompare(b.app.name));
+  const counts = accessCounts(data.apps, selected);
+  const needsRescan =
+    data.apps.length > 0 && type.kind === 'special' && !specialAccessScanned(data.apps);
   return (
     <View
       style={{
@@ -29,8 +42,8 @@ export default function Privacy() {
       }}
     >
       <FlatList
-        data={apps}
-        keyExtractor={(a) => a.packageName}
+        data={needsRescan ? [] : apps}
+        keyExtractor={(x) => x.app.packageName}
         contentContainerStyle={{ paddingBottom: 32 }}
         ListHeaderComponent={
           <View style={{ gap: 18, paddingTop: 24, paddingBottom: 16 }}>
@@ -38,62 +51,58 @@ export default function Privacy() {
               Privacy
             </Label>
             <SectionHeader
-              title="Permission visibility"
-              detail="Understand which applications request sensitive access."
+              title="Who can access what"
+              detail="Permissions and special access, as granted when you last scanned."
             />
-            <Label muted>
-              Real-time sensor monitoring requires additional system access.
-              STANDARD mode cannot read reliable system-wide microphone or
-              camera events. Tessiv never records audio or video.
-            </Label>
-            <Button
-              title="Open Android privacy settings"
-              onPress={() => {
-                void act(() => NativeSecurity.openSettings('privacy'));
-              }}
-            />
-            <Label muted size={12}>
-              Choose Privacy Dashboard in Android settings. HyperOS may use a
-              different entry; unsupported links fall back to system settings.
-            </Label>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {ACCESS_TYPES.map((t) => {
+                const n = accessCounts(data.apps, t.id).allowed;
+                return (
+                  <Chip
+                    key={t.id}
+                    label={data.settings.lastScan ? `${t.label} · ${n}` : t.label}
+                    selected={t.id === selected}
+                    onPress={() => setSelected(t.id)}
+                  />
+                );
+              })}
+            </View>
+            <View style={{ gap: 6 }}>
+              <Label size={18} weight="500">
+                {type.label}
+              </Label>
+              <Label muted size={13}>
+                {type.detail}
+              </Label>
+              {needsRescan ? null : (
+                <Label muted size={12}>
+                  {counts.allowed} allowed · {counts.denied} requested but not
+                  allowed
+                  {counts.unavailable ? ` · ${counts.unavailable} unknown` : ''}
+                </Label>
+              )}
+            </View>
             <Button
               secondary
-              title="Review Android permission settings"
+              title={`Manage ${type.label.toLowerCase()} in Android`}
               onPress={() => {
-                void act(() => NativeSecurity.openSettings('permissions'));
+                void act(() => NativeSecurity.openSettings(type.settings));
               }}
             />
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              {['CAMERA', 'RECORD_AUDIO'].map((v) => (
-                <Pressable
-                  key={v}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: v === sensor }}
-                  onPress={() => setSensor(v)}
-                  style={{
-                    padding: 12,
-                    borderWidth: 1,
-                    borderColor: v === sensor ? colors.accent : colors.divider,
-                    borderRadius: 8,
-                  }}
-                >
-                  <Label size={13}>
-                    {v === 'CAMERA' ? 'Camera' : 'Microphone'}
-                  </Label>
-                </Pressable>
-              ))}
-            </View>
-            <Label muted size={12}>
-              {apps.length} applications request this permission. Access events
-              are unavailable.
-            </Label>
+            {type.kind === 'permission' ? (
+              <Label muted size={12}>
+                Android shows recent camera and microphone use in its Privacy
+                dashboard. Tessiv can't read those events and never records
+                audio or video.
+              </Label>
+            ) : null}
           </View>
         }
         renderItem={({ item }) => (
           <Pressable
             accessibilityRole="button"
             onPress={() =>
-              nav.navigate('AppDetails', { packageName: item.packageName })
+              nav.navigate('AppDetails', { packageName: item.app.packageName })
             }
             style={{
               paddingVertical: 16,
@@ -102,28 +111,31 @@ export default function Privacy() {
               gap: 4,
             }}
           >
-            <Label weight="500">{item.name}</Label>
-            <PermissionBadge
-              granted={
-                item.permissions.find((p) => p.name === permission)?.granted ??
-                false
-              }
-            />
+            <Label weight="500">{item.app.name}</Label>
+            <AccessBadge state={item.state} />
             <Label muted size={12}>
-              {data.trusted.includes(item.packageName)
+              {data.trusted.includes(item.app.packageName)
                 ? 'Trusted by you'
-                : item.packageName}
+                : item.app.system
+                  ? `${item.app.packageName} · system`
+                  : item.app.packageName}
             </Label>
           </Pressable>
         )}
         ListEmptyComponent={
           <EmptyState
             title={
-              data.settings.lastScan
-                ? 'No requesting applications found'
-                : 'Audit applications first'
+              !data.settings.lastScan
+                ? 'Audit applications first'
+                : needsRescan
+                  ? 'Rescan to read special access'
+                  : 'No app requests this'
             }
-            detail="Only real scan results appear here. Android settings remain available."
+            detail={
+              needsRescan
+                ? 'Your saved scan was made by an earlier version of Tessiv. Run Scan Applications on Home.'
+                : 'Only real scan results appear here. Android settings remain available.'
+            }
           />
         }
       />

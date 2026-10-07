@@ -6,10 +6,20 @@ Updated: 2026-10-07, Asia/Dubai. Read this first, then `AGENTS.md`, `ROADMAP.md`
 
 - Workspace: `D:\React Projects\New folder`, Windows PowerShell.
 - Repository: https://github.com/waleedmustafa971/Tessiv ; `origin` points to its `.git` URL; branch `main`.
-- Last local commit observed: `0b1029a Initial Tessiv Android application`.
+- Commits: `802dcd3` (standalone variant and landing page), then the device check, special access, background watch and DNS monitor feature commit that follows it. Run `git log --oneline -5` to confirm.
 - The user reported creating the repository privately and pushing the initial source. Remote visibility/current HEAD have not been independently verified in this restricted session.
-- **The newer risk/change-history implementation is still uncommitted locally.** `git status --short` lists modified files plus new `AGENTS.md`, `ROADMAP.md`, `engine/ScanChanges.kt`, and this handoff. Preserve them. Do not reset/clean/reinitialize the project or run React Native init over it.
+- Git writes and network access worked in the 2026-10-07 Claude Code session; the `.git/index.lock` issue did not recur. Do not reset/clean/reinitialize the project or run React Native init over it.
 - User gave standing authorization to commit/push relevant Tessiv changes without further confirmation. See `AGENTS.md`. Keep the repository private; no force push or unrelated changes.
+
+## Latest increment: built, NOT yet device-tested (2026-10-07)
+
+Device check, special access audit, background watch and the DNS monitor are implemented and pass every local test (14 Node, 29 Kotlin JVM, 5 UI, TypeScript). Gradle arm64 `assembleDebug` succeeded: APK 62,050,541 bytes, SHA-256 `6e2c7d0657cd531768741a91a6042129219f1cb453aa0dca1f768fa43dbd7a98`. **No phone was connected, so this APK has not been installed.** The phone still runs the earlier build described below. First steps on resume:
+
+1. Connect the phone, start Metro, run `npm run deploy`, then rescan. The first rescan populates `special` access; older snapshots intentionally produce no special-access change events.
+2. Open Device check. Record the actual attestation outcome (security level, locked state, boot state, whether the chain is anchored), and whether the notification-listener and wireless-debugging settings are readable on Android 15. Do not edit expected results to match.
+3. DNS monitor: start it and accept the VPN dialog. Confirm that browsing still works, lookups appear with correct app names, a domain rule makes that domain fail while others resolve, and stop/revoke restores normal DNS. Test with Private DNS on Automatic and with a strict hostname (the monitor should warn and see nothing). Test the other-VPN confirmation if a second VPN app is available.
+4. Grant Usage access and check that per-app totals look plausible against Android's own data usage screen.
+5. Turn on the background watch (1h) and notifications. Install or remove a harmless test app, or change one permission, and confirm the timeline entry and the notification. Measure HyperOS timing; do not promise exact intervals.
 
 ## Installed app versus current APK/source
 
@@ -45,12 +55,15 @@ The updated phone audit returned **491 analyzed: critical 0, high 0, moderate 12
 | Priority rules | Informational, moderate, high; grants and active roles matter; unknown installer is informational; combined rule does not infer overlay grant | Kotlin and JS tests; existing snapshots need rescan |
 | Audit comparisons | Permission-request/grant differences, version/update/source changes, visible signer history, accessibility/admin transitions; atomic events plus scan replacement | Kotlin fixtures; not a continuous watcher |
 | App UI | Search/filter/sort/details, settings links, on-demand icons/hashes, explicit trust, mutually exclusive Home priority counts | Updated Home priority counts and informational detail rendering observed; exhaustive filters/actions pending |
-| Privacy | Camera/mic permission lists and Android settings links; honest sensor limitations | Source implemented; exhaustive settings/device checks pending |
+| Privacy | 12 access types: camera, mic, background location, accessibility, notification access, overlay, install apps, usage access, all files, modify settings, device admin, unrestricted battery. App Ops state, review rules, change events, settings links | Kotlin/JS tests; APK built; device pending |
+| Device check | Public-API checks plus hardware attestation verified against pinned Google roots; transitions become events | Kotlin tests including real Google root pin; device pending |
+| Background watch | Opt-in JobScheduler periodic job (1/6/24h), package-broadcast coalescing while running, confirmed removals, coalesced notifications | Compiles; device and HyperOS timing pending |
 | Threat module | Bounded versioned JSON schema and exact SHA-256 matching for readable base/split installed APKs | Harmless fixtures; bundle is empty, zero actual signature coverage |
 | Files | SAF user-selected folder enumeration, bounded duplicate checks, explicit deletion confirmation and provider results | Source/pure compilation; destructive/provider device flows not tested |
 | Local data | SQLiteOpenHelper v1, ten tables, FK/indexes, transactions, settings/trust, retention and caps | Node executes real schema; reopening tests are not Android migration tests |
 | Notifications/export | Optional scan-review notifications/quiet hours, metadata-only SAF diagnostics export | Source implemented; permission/quiet-hour/export device validation pending |
-| Network primitives | Packet length checks, numeric IP matching, upload window counters | JVM tests only: no intercepted traffic or enforcement |
+| DNS monitor | DNS-only VpnService (routes 10.111.222.2/32 only), forwarding to the network's resolvers, app attribution, domain and app NXDOMAIN rules, live TrafficStats throughput, per-app NetworkStatsManager totals | Packet/DNS JVM tests; APK built; no real traffic tested yet |
+| Network primitives | Packet length checks, numeric IP matching, upload window counters | JVM tests; upload window not yet connected |
 
 No numerical security confidence score is used. User trust is separate from absence of findings. Informational-only apps no longer contribute to review notifications/counts. Existing warning snapshots keep their old assessment until a successful new audit. Requested/granted permissions do not prove actual sensor/AppOps access.
 
@@ -84,7 +97,7 @@ No numerical security confidence score is used. User trust is separate from abse
 
 All twenty requested expansion areas are grouped in `ROADMAP.md`. Certificate reputation, user-CA changes, root indicators, biometrics, historical sensor access, Wi-Fi SSID/security and firmware state require capability-specific investigation. Optional ADB/Shizuku/root modes are not implemented; never root or modify the bootloader.
 
-Network is currently the largest functional gap. No `VpnService` is registered. Existing network/firewall database tables are unused. No live connections, charts, hostname attribution, DNS log, per-app restrictions, lockdown enforcement or exfiltration alerts are implemented. Candidate research is HevSocks5Tunnel (MIT), **not bundled or validated**; it still needs protected local forwarding transport and integration. Review all transitive licenses and pin revisions before adding it. See the official/source links in `ROADMAP.md`.
+The DNS-only monitor now exists (see above), but connection-level monitoring is still the largest gap: there is no IP firewall, per-connection byte counts, lockdown enforcement or exfiltration alerts. `network_connection` stores DNS aggregates and `firewall_rule` stores DNS rules; `traffic_sample` is unused. Candidate research is HevSocks5Tunnel (MIT), **not bundled or validated**; it still needs protected local forwarding transport and integration. Review all transitive licenses and pin revisions before adding it. See the official/source links in `ROADMAP.md`.
 
 Other hardening gaps: dependency vulnerability triage (user npm report: 69 vulnerabilities, including one critical; not re-audited), maintained RN upgrade assessment, binary license audit, instrumented migrations/framework tests, SAF race/cancellation/confirmation tests, notification behavior, memory/CPU/battery, reduced motion/large fonts, permission revocation, OEM settings fallbacks and HyperOS background/lock/network-change behavior. Do not run `npm audit fix --force` blindly.
 

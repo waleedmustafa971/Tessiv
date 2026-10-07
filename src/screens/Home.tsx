@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import NativeSecurity from '../../specs/NativeSecurity';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ActivityTimeline,
@@ -12,20 +13,43 @@ import {
   Surface,
 } from '../components/ui';
 import { useSecurity } from '../state/SecurityProvider';
-import type { Routes } from '../models';
-import { protectionStatus, reviewCount, appPriority } from '../core/security.cjs';
+import type { NetworkStatus, Routes } from '../models';
+import {
+  protectionStatus,
+  reviewCount,
+  appPriority,
+  integritySummary,
+} from '../core/security.cjs';
 export default function Home() {
   const { data, scanning, scan } = useSecurity();
   const nav = useNavigation<NativeStackNavigationProp<Routes>>();
+  const [network, setNetwork] = useState<NetworkStatus | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      NativeSecurity.networkStatus()
+        .then((s) => {
+          if (live) setNetwork(JSON.parse(s));
+        })
+        .catch(() => {
+          if (live) setNetwork(null);
+        });
+      return () => {
+        live = false;
+      };
+    }, []),
+  );
   const review = data.apps.filter(
     (a) => reviewCount(a) > 0 && !data.trusted.includes(a.packageName),
   ).length;
+  const device = integritySummary(data.integrity);
   const status = protectionStatus({
-    vpnAvailable: false,
-    vpnRunning: false,
+    dnsMonitor: network?.running ?? false,
     findings: review,
+    deviceReview: device.review,
     lastScan: Number(data.settings.lastScan),
   });
+  const watch = data.settings.backgroundWatch ?? 'off';
   const goto = (tab: string) => nav.navigate('Main', { screen: tab } as never);
   return (
     <Page>
@@ -75,23 +99,55 @@ export default function Home() {
         </Label>
       ) : null}
       <SectionHeader
-        title="Network visibility"
-        detail="Monitoring unavailable — forwarding engine incomplete."
+        title="Device check"
+        detail={
+          data.integrity
+            ? `Last checked ${new Date(data.integrity.time).toLocaleString()}`
+            : 'Lock screen, boot state, debugging and network trust settings.'
+        }
       />
       <View style={{ flexDirection: 'row', gap: 24 }}>
         <View style={{ flex: 1 }}>
-          <Label size={25}>—</Label>
+          <Label size={25}>{data.integrity ? device.review : '—'}</Label>
           <Label muted size={12}>
-            Uploaded / downloaded
+            To review
           </Label>
         </View>
         <View style={{ flex: 1 }}>
-          <Label size={25}>—</Label>
+          <Label size={25}>{data.integrity ? device.ok : '—'}</Label>
           <Label muted size={12}>
-            Suspicious destinations
+            As expected
           </Label>
         </View>
       </View>
+      <SectionHeader
+        title="Network visibility"
+        detail={
+          network?.running
+            ? "DNS monitor running. Lookups through Android's resolver are observed."
+            : 'DNS monitor off. Start it in Network to see lookups.'
+        }
+      />
+      <View style={{ flexDirection: 'row', gap: 24 }}>
+        <View style={{ flex: 1 }}>
+          <Label size={25}>{network?.running ? network.queries : '—'}</Label>
+          <Label muted size={12}>
+            Lookups observed
+          </Label>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Label size={25}>{network?.running ? network.blocked : '—'}</Label>
+          <Label muted size={12}>
+            Refused by your rules
+          </Label>
+        </View>
+      </View>
+      <Label muted size={12}>
+        Background watch:{' '}
+        {watch === 'off'
+          ? 'off. Changes are compared only when you scan.'
+          : `about every ${watch} hour${watch === '1' ? '' : 's'}${data.settings.lastBackgroundCheck ? `, last ran ${new Date(Number(data.settings.lastBackgroundCheck)).toLocaleString()}` : ', not run yet'}.`}
+      </Label>
       <SectionHeader title="Take a closer look" />
       <View style={{ gap: 10 }}>
         <Button
@@ -100,6 +156,11 @@ export default function Home() {
             void scan();
           }}
           disabled={scanning}
+        />
+        <Button
+          title="Check Device Security"
+          secondary
+          onPress={() => nav.navigate('DeviceCheck')}
         />
         <Button
           title="Review Permissions"
@@ -117,9 +178,9 @@ export default function Home() {
           onPress={() => nav.navigate('Storage')}
         />
         <Button
-          title="Network Monitoring — Unavailable"
-          disabled
-          onPress={() => {}}
+          title="Open Network Monitor"
+          secondary
+          onPress={() => goto('Network')}
         />
       </View>
       <SectionHeader
