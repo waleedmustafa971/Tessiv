@@ -8,13 +8,13 @@ Updated: 2026-10-08, Asia/Dubai. Read this first, then `AGENTS.md`, `ROADMAP.md`
 - **The standalone APK works without Metro.** Build: `scripts/build-standalone.ps1 -SkipLint`. It is debug-signed; there is still no release signing. The "Standalone execution is still missing" note further down is outdated.
 - Test phone in use: Xiaomi M2004J19C, Android 10 / MIUI 12, about 3.7 GB RAM. The standalone build from 2026-10-08 00:36 is installed. The earlier Android 15 phone (24117RN76G) is not connected.
 - **Still pending:**
-  - Real Gemma inference: Gemma 4 E2B needs a phone with 6 GB or more of RAM, such as the Android 15 phone; Gemma 3 1B needs the user to sign in to Hugging Face themselves. Never type the user's password.
+  - Gemma 3 1B inference needs the user's own Hugging Face token; never type the user's password or create tokens for them. Gemma 4 E2B is verified.
   - Answer quality with a real model.
   - Android 11+ clean-all dialog.
   - Release signing.
   - Public hosting of the landing page.
   - Its download stays disabled.
-- AI analyst (2026-10-08, later): battery clues, question routing, smaller prompts, GPU attempt with crash guard (`GpuProbe`; state in setting `aiGpuProbe`, reset on model install). See PROGRESS.md for timings. Next: Gemma 4 E2B on a phone with 6 GB or more of RAM.
+- AI analyst (2026-10-08, later): battery clues, question routing, smaller prompts, GPU attempt with crash guard (`GpuProbe`; state in setting `aiGpuProbe`, reset on model install). See PROGRESS.md for timings. Gemma 4 E2B verified on the Android 15 phone (24117RN76G) on the GPU, with 15 to 27 s answers (PROGRESS.md). Not yet measured: a CPU-only Gemma 4 run and Gemma 3 1B (gated).
 - Film: `media/film/README.md` covers the inputs and how to re-render. Before re-rendering, recapture the screenshots, which are gitignored.
 - Codex: `codex exec -s workspace-write -C <dir> -o <file> - < brief.md` (the brief must go through stdin; the PowerShell shim breaks quoted prompts). Review its output for encoding damage.
 

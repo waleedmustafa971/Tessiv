@@ -315,3 +315,21 @@ Status: standard-mode source implemented with local checks; acceptance criteria 
   - The stand-in still adds a needless "Tessiv cannot see…" opener. Reading the prompt dominates the time on this 2020 MT6768 CPU, at roughly 30 to 40 tokens per second.
 - Tests: 51 JVM (routing, power facts, battery rule, knowledge retrieval), 17 Node, 13 UI, TypeScript. `landing/prepare-download.ps1` now accepts React Native 0.83's `libhermesvm.so`. Its `release.json` change was reverted so the site download stays disabled.
 - **Still pending:** Gemma 4 E2B on a phone with 6 GB or more of RAM, whose answer quality and GPU support are unknown; only the 4 GB phone was connected.
+
+## Gemma 4 E2B on the Android 15 phone - 2026-10-08
+
+- **Phone:** Xiaomi 24117RN76G, Android 15, 7.5 GB RAM, MT6789 with Mali GPU and vendor OpenCL. Tessiv (standalone build) was installed fresh, and the first audit ran.
+- **Download:** the AI analyst recommended Gemma 4 E2B for this phone automatically. The in-app download (no sign-in) took about 18 minutes at about 2.4 MB/s. The on-device SHA-256 `181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c` matched the pinned value, which completes the earlier model-hash verification step.
+- **GPU works with this model:** `engine loaded: backend=gpu`. The first load took 73.4 s (one-time GPU kernel compilation, cached in the app cache directory); after reinstalling the app, the reload took 6.1 s. Process PSS while loaded was about 2.1 GB. The GPU probe recorded success. A CPU-only comparison for this model was not run.
+- **Answers (real model, GPU):**
+
+  | Question | Prompt | First token | Total | What it said |
+  | --- | --- | --- | --- | --- |
+  | Which apps can drain my battery? | 2,985 chars | 9.6 s | 27.0 s | Says Tessiv cannot measure per-app power and points to Settings > Battery; lists the real unrestricted apps (WhatsApp, WeChat, ADM, Authenticator, …) and the background-location holders. After the prompt fix it no longer quotes field names. One run repeated an app name. |
+  | Which apps should I review first? | 2,070 chars | 7.2 s | 19.4 s | Correct moderate group of 13 apps with examples; repeated the group name once. The instruction now says each group once. |
+  | Anything unusual happened today? | 1,163 chars | 7.1 s | 20.7 s | Reported the model install, the scan, no app, permission or device changes, and the DNS monitor off. Accurate. |
+  | Who can read my notifications | 2,029 chars | 6.7 s | 14.9 s | Named the two apps that actually hold notification access (Bullet screen notification, Android Auto). |
+
+- **Compared with the 0.6B stand-in on the 4 GB CPU-only phone** (32 s to the first token, 57 s total): about three times faster, with far better answers.
+- UI copy no longer says the model uses about 1 GB; it shows the selected model's size. Usage access is not granted on this phone, so screen-time clues were reported as unavailable, which is correct.
+- **Left on this phone:** Tessiv with the AI analyst on and Gemma 4 E2B (2.4 GB) in Tessiv's private storage. Delete the model in AI Security Analyst to free the space.

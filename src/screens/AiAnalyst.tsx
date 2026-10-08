@@ -104,7 +104,7 @@ export default function AiAnalyst() {
         <SettingsRow
           title="Inference"
           value={engine === 'ready' ? 'Loaded' : engine === 'generating' ? 'Running' : engine === 'loading' ? 'Loading…' : engine === 'error' ? 'Error' : 'Not loaded'}
-          detail={`${status.engine.backend ? `Running on the ${status.engine.backend === 'gpu' ? 'graphics chip (GPU)' : 'processor (CPU)'}. ` : ''}${status.engine.gpu === 'failed' ? 'The graphics chip did not work with this model, so the processor is used. ' : ''}${status.engine.loadMillis ? `Last load took ${(status.engine.loadMillis / 1000).toFixed(1)} s. ` : ''}Device RAM: ${formatBytes(status.engine.deviceRamAvailable)} free of ${formatBytes(status.engine.deviceRamTotal)}. The model uses roughly 1 GB while loaded.${status.engine.error ? ` ${status.engine.error}` : ''}`}
+          detail={`${status.engine.backend ? `Running on the ${status.engine.backend === 'gpu' ? 'graphics chip (GPU)' : 'processor (CPU)'}. ` : ''}${status.engine.gpu === 'failed' ? 'The graphics chip did not work with this model, so the processor is used. ' : ''}${status.engine.loadMillis ? `Last load took ${(status.engine.loadMillis / 1000).toFixed(1)} s. ` : ''}Device RAM: ${formatBytes(status.engine.deviceRamAvailable)} free of ${formatBytes(status.engine.deviceRamTotal)}. While loaded, the model uses about as much memory as its size (${formatBytes(Math.max(m.expectedBytes, 1e9))}).${status.engine.error ? ` ${status.engine.error}` : ''}`}
         />
       </Surface>
 
@@ -147,7 +147,7 @@ export default function AiAnalyst() {
 
       {status.enabled ? (
         <>
-          <SectionHeader title="Unload when idle" detail="Frees about 1 GB of memory after the analyst has not been used for this long." />
+          <SectionHeader title="Unload when idle" detail={`Frees about ${formatBytes(Math.max(m.expectedBytes, 1e9))} of memory after the analyst has not been used for this long.`} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {['1', '5', '15', '30'].map((v) => (
               <Chip key={v} label={`${v} min`} selected={String(status.idleMinutes) === v} onPress={() => void setting('aiIdleMinutes', v).then(refresh)} />
