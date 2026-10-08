@@ -1,5 +1,7 @@
 # Tessiv security hub roadmap
 
+> Next releases (0.2 to 0.4) are planned in `FRONTIER_ROADMAP.md`, agreed with Codex on 2026-10-08. It supersedes the ordering below where they differ.
+
 Principle: show what was observed, why it matters, and the supported action. Permissions and unusual traffic are not malware verdicts. No numerical confidence score or invented data.
 
 ## Current increment
