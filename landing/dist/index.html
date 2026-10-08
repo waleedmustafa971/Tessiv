@@ -1,26 +1,163 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#F7F7F5"><meta name="description" content="Tessiv is a local-first Android security utility. Understand apps, device settings, DNS lookups and local device status without accounts or analytics."><title>Tessiv — A clearer view of your Android.</title><link rel="icon" href="logo.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css"><script defer src="app.js"></script></head>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#F7F7F5">
+<meta name="description" content="Tessiv is a free, local-first Android security app in pilot. App audits, device checks, DNS insight and an AI security analyst that runs entirely on your phone. No server, no account, no ads.">
+<title>Tessiv — A clearer view of your Android.</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script defer src="app.js"></script>
+</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="wrap navigation"><a class="brand" href="#" aria-label="Tessiv home"><img src="logo.svg" alt="" width="34" height="34">tessiv<span class="version">ANDROID</span></a><nav aria-label="Main navigation"><a href="#features">The app</a><a href="#principles">Our approach</a><a class="button small" href="#download">Get Tessiv</a></nav></header>
+<div class="pilot-bar"><div class="wrap"><b>Pilot version 0.1.0</b><span>Free. No ads. No registration. New features are on the way, and Tessiv is headed for Google Play.</span></div></div>
+<header class="wrap navigation">
+<a class="brand" href="#" aria-label="Tessiv home"><img src="logo.svg" alt="" width="34" height="34">tessiv<span class="version">ANDROID · PILOT</span></a>
+<nav aria-label="Main navigation"><a href="#features">The app</a><a href="#ai">AI analyst</a><a href="#guide">User guide</a><a class="button small" href="#download">Get Tessiv</a></nav>
+</header>
 <main id="main">
-<section class="wrap hero"><div class="hero-copy reveal"><p class="eyebrow"><span class="dot"></span> PERSONAL ANDROID SECURITY</p><h1>Your phone.<br>A clearer <em>perspective.</em></h1><p class="intro">Understand what’s on your device, what your apps can access, and what deserves a second look.</p><div class="actions"><a class="button" href="#download">Download Tessiv</a><a class="text-link" href="#features">Explore the app</a></div><p class="fine">Local-first. No account. No ads.</p></div><div class="hero-art reveal" ><div class="orbit-label top">MORE CLARITY. LESS NOISE.</div><div class="phone"><div class="phone-top"><span>9:41</span><span class="phone-camera"></span><span>•••</span></div><div class="screen"><div class="app-brand"><img src="logo.svg" alt="" width="27" height="27">tessiv</div><p class="screen-kicker">YOUR DEVICE, EXPLAINED</p><h2>Privacy</h2><p class="screen-sub">A clearer view of app permissions.</p><div class="sensor"><span class="glyph">◉</span><div><b>Camera</b><small>Review permission access</small></div><span class="chevron">›</span></div><div class="sensor"><span class="glyph">♩</span><div><b>Microphone</b><small>Review permission access</small></div><span class="chevron">›</span></div><div class="screen-note"><span class="dot"></span><b>Permission access ≠ activity</b><p>Android’s Privacy Dashboard shows recent camera and microphone use.</p></div><div class="screen-section">YOUR CONTROL</div><div class="screen-row">Trusted applications <span>›</span></div><div class="screen-row">Android privacy settings <span>›</span></div><div class="phone-tabs"><span>Overview</span><span>Network</span><span>Apps</span><b>Privacy</b><span>Activity</span></div></div></div><div class="art-caption"><span>01 / PRIVACY REVIEW</span><span>Illustrative interface</span></div><section class="film" id="film" aria-labelledby="film-title" hidden><p class="eyebrow">A CLOSER LOOK</p><h2 id="film-title">Film</h2><video id="tessiv-film" width="1280" height="720" poster="media/tessiv-film-poster.jpg" controls playsinline preload="auto" aria-label="Tessiv film"><source src="media/tessiv-film.mp4" type="video/mp4"><track src="media/tessiv-film.vtt" kind="captions" srclang="en" label="English"></video></section></div></section>
-<div class="wrap principles-strip"><span>Built for Android</span><span>Processed on your device</span><span>Explanations, not fear</span><span>You stay in control</span></div>
-<section class="wrap features" id="features"><div class="section-heading reveal"><p class="eyebrow">A USEFUL SECOND LOOK</p><h2>Know more.<br>Decide with confidence.</h2><p>Security starts with understanding. Tessiv brings app audits, device checks, network insight and local security history into one considered space.</p></div><div class="feature-list">
+<section class="wrap hero">
+<div class="hero-copy reveal">
+<p class="eyebrow"><span class="dot"></span> PERSONAL ANDROID SECURITY · FREE PILOT</p>
+<h1>Your phone.<br>A clearer <em>perspective.</em></h1>
+<p class="intro">Understand what’s on your device, what your apps can access, and what deserves a second look. Everything, including the AI, runs on your own phone.</p>
+<div class="actions"><a class="button" href="#download">Download Tessiv</a><a class="text-link" href="#guide">Read the user guide</a></div>
+<p class="fine">Free pilot. No server. No account. No ads.</p>
+</div>
+<div class="hero-art reveal">
+<div class="orbit-label top">MORE CLARITY. LESS NOISE.</div>
+<div class="phone"><div class="phone-top"><span>9:41</span><span class="phone-camera"></span><span>•••</span></div><div class="screen"><div class="app-brand"><img src="logo.svg" alt="" width="27" height="27">tessiv</div><p class="screen-kicker">YOUR DEVICE, EXPLAINED</p><h2>Privacy</h2><p class="screen-sub">A clearer view of app permissions.</p><div class="sensor"><span class="glyph">◉</span><div><b>Camera</b><small>Review permission access</small></div><span class="chevron">›</span></div><div class="sensor"><span class="glyph">♩</span><div><b>Microphone</b><small>Review permission access</small></div><span class="chevron">›</span></div><div class="screen-note"><span class="dot"></span><b>Permission access ≠ activity</b><p>Android’s Privacy Dashboard shows recent camera and microphone use.</p></div><div class="screen-section">YOUR CONTROL</div><div class="screen-row">Trusted applications <span>›</span></div><div class="screen-row">Android privacy settings <span>›</span></div><div class="phone-tabs"><span>Overview</span><span>Network</span><span>Apps</span><b>Privacy</b><span>Activity</span></div></div></div>
+<div class="art-caption"><span>01 / PRIVACY REVIEW</span><span>Illustrative interface</span></div>
+<section class="film" id="film" aria-labelledby="film-title" hidden><p class="eyebrow">A CLOSER LOOK</p><h2 id="film-title">Film</h2><video id="tessiv-film" width="1280" height="720" poster="media/tessiv-film-poster.jpg" controls playsinline preload="metadata" aria-label="Tessiv film"><source src="media/tessiv-film.mp4" type="video/mp4"><track src="media/tessiv-film.vtt" kind="captions" srclang="en" label="English"></video></section>
+</div>
+</section>
+
+<div class="wrap principles-strip"><span>Built for Android</span><span>Processed on your phone</span><span>No server, no account</span><span>Free pilot</span></div>
+
+<section class="wrap features" id="features">
+<div class="section-heading reveal"><p class="eyebrow">A USEFUL SECOND LOOK</p><h2>Know more.<br>Decide with confidence.</h2><p>Security starts with understanding. Tessiv brings app audits, device checks, network insight and local security history into one considered space.</p></div>
+<div class="feature-list">
 <article class="feature reveal" id="app-audit"><span class="number">01</span><div><h3>See your apps clearly.</h3><p>Review every app Android makes visible: install source, requested versus granted permissions, signing certificates, and accessibility or device admin roles. Deterministic rules explain informational, moderate and high priorities. Mark an app as “trusted by you” without erasing its findings.</p><div class="tags"><span>App audit</span></div></div><div class="feature-aside"><span class="aside-label">IN PERSPECTIVE</span><p>Permissions are context, never a malware verdict. Android can restrict app visibility.</p></div></article>
 <article class="feature reveal" id="device-check"><span class="number">02</span><div><h3>Read the state of your device.</h3><p>Check screen lock, encryption, security patch age, developer options, USB and wireless debugging, build type, root indicators, user-installed certificates, VPN, Private DNS and proxy settings. Bootloader and verified-boot state come from hardware key attestation verified against Google’s published attestation roots.</p><div class="tags"><span>Device check</span></div></div><div class="feature-aside"><span class="aside-label">IN PERSPECTIVE</span><p>Unsupported readings stay unavailable. Root indicators cannot prove a device is safe. Play Protect status has no public API.</p></div></article>
 <article class="feature reveal" id="special-access"><span class="number">03</span><div><h3>See who has special access.</h3><p>Review camera, microphone, background location, accessibility, notification access, display over apps, install unknown apps, usage access, all files, modify settings, device admin and unrestricted battery access. See who has each of these 12 access types and open Android settings to review it.</p><div class="tags"><span>Special access audit</span></div></div><div class="feature-aside"><span class="aside-label">IN PERSPECTIVE</span><p>Permission access is not a record of sensor activity. Android’s Privacy Dashboard provides recent sensor history.</p></div></article>
 <article class="feature reveal" id="background-watch"><span class="number">04</span><div><h3>Notice what changed.</h3><p>The optional background watch compares apps, permissions, special access and device settings, recording observed changes in your local timeline. Optional, coalesced notifications keep details private on the lock screen.</p><div class="tags"><span>Background watch</span></div></div><div class="feature-aside"><span class="aside-label">IN PERSPECTIVE</span><p>Off by default. Android decides the exact timing of periodic checks.</p></div></article>
-<article class="feature reveal" id="dns-monitor"><span class="number">05</span><div><h3>Follow the names your apps look up.</h3><p>An optional local VPN routes only DNS. See looked-up hostnames and, on Android 11+ where Android permits attribution, the app behind them. Refuse domains or all DNS lookups attributed to an app. Everything else on the network is untouched.</p><div class="tags"><span>DNS monitor</span></div></div><div class="feature-aside"><span class="aside-label">IN PERSPECTIVE</span><p>Apps using their own encrypted DNS or hard-coded addresses bypass it. Strict Private DNS can also bypass it. No connection firewall yet; Android allows one VPN per profile.</p></div></article>
+<article class="feature reveal" id="dns-monitor"><span class="number">05</span><div><h3>Follow the names your apps look up.</h3><p>An optional local VPN routes only DNS. See looked-up hostnames and, on Android 11+ where Android permits attribution, the app behind them. Refuse domains or all DNS lookups attributed to an app. Everything else on the network is untouched.</p><div class="tags"><span>DNS monitor</span></div></div><div class="feature-aside"><span class="aside-label">IN PERSPECTIVE</span><p>Lookups are answered by your network’s usual DNS servers, just as without Tessiv. Apps using their own encrypted DNS or hard-coded addresses bypass it. No connection-level firewall yet; Android allows one VPN per profile.</p></div></article>
 <article class="feature reveal" id="network-insight"><span class="number">06</span><div><h3>Put network use in context.</h3><p>See live download and upload rates for the device, plus per-app Wi-Fi and mobile data totals from Android’s records after granting Usage access.</p><div class="tags"><span>Network insight</span></div></div><div class="feature-aside"><span class="aside-label">IN PERSPECTIVE</span><p>Android’s per-app records can lag live traffic. These are data totals, not a list of connections.</p></div></article>
 <article class="feature reveal" id="cache-cleaner"><span class="number">07</span><div><h3>Make room with care.</h3><p>Measure app cache across the phone with Usage access. On Android 11+, one tap opens Android’s own clear-all-cache dialog, which needs All files access. Or select apps to keep: an optional accessibility helper clears only the rest through Settings, only ever tapping “Clear cache” and its cache confirmation.</p><div class="tags"><span>Cache cleaner</span></div></div><div class="feature-aside"><span class="aside-label">IN PERSPECTIVE</span><p>Freed space is measured, not estimated. App data is never cleared. Android and manufacturer settings can limit or interrupt cleaning.</p></div></article>
 <article class="feature reveal" id="live-status"><span class="number">08</span><div><h3>Keep the essentials in view.</h3><p>RAM, storage, heat and battery readings refresh while Tessiv is open. Heat combines battery temperature with Android’s thermal status.</p><div class="tags"><span>Live status</span></div></div><div class="feature-aside"><span class="aside-label">IN PERSPECTIVE</span><p>Battery temperature is not CPU temperature. Unavailable measurements stay unavailable.</p></div></article>
-<article class="feature reveal" id="ai-analyst"><span class="number">09</span><div><h3>Ask for a clearer explanation.</h3><p>The optional, on-device AI Security Analyst uses Google’s LiteRT-LM: Gemma 4 E2B for 6 GB+ phones or Gemma 3 1B for 4 GB phones, subject to available memory. Explain findings, ask questions in “Ask Tessiv”, summarize a day or week, and help prioritize. Models are not bundled; download one only when you choose.</p><div class="tags"><span>AI Security Analyst</span></div></div><div class="feature-aside"><span class="aside-label">IN PERSPECTIVE</span><p>The model sees only sanitized facts. Prompts, answers and audit facts stay on the phone. Tessiv’s rules decide risk; the model explains and can be wrong. Model downloads require internet; Gemma 3 may require a provider sign-in.</p></div></article>
-<article class="feature reveal" id="local-record"><span class="number">10</span><div><h3>Keep a useful local record.</h3><p>Revisit audits and observed changes in the activity timeline. Explore a folder you choose, identify large or duplicate files within supported limits, and confirm selected file deletion through Android’s storage picker.</p><div class="tags"><span>History & file review</span></div></div><div class="feature-aside"><span class="aside-label">IN PERSPECTIVE</span><p>No silent file deletion. Folder inspection is bounded and depends on the storage provider.</p></div></article>
-</div></section>
-<section class="manifesto" id="principles"><div class="wrap manifesto-inner reveal"><p class="eyebrow">INDEPENDENT BY DESIGN</p><h2>Your security shouldn’t<br>come with a <em>data trade-off.</em></h2><p>Tessiv’s core features run on your Android device. No external analysis server, no sign-in, and no analytics SDK. No ads. Your installed app list, settings and history stay in app-private storage. Exports happen only when you initiate them. The optional AI model download brings a model in; it does not send your audit facts out.</p><div class="manifesto-points"><div><span>01</span><h3>Local processing</h3><p>App inspection and rule evaluation happen on your phone.</p></div><div><span>02</span><h3>No invented certainty</h3><p>Clear observations and limitations. No arbitrary security score.</p></div><div><span>03</span><h3>Deliberate control</h3><p>You choose trusted apps, permissions, and files to remove.</p></div></div></div></section>
-<section class="wrap release" id="download"><div class="reveal"><p class="eyebrow">THE CURRENT RELEASE</p><h2>A thoughtful beginning.<br>Built to grow.</h2><p class="release-description">Tessiv is in early access. The current implementation includes app and device audits, special access review, background watch, DNS monitoring, network insight, cache cleaning, live status and optional local AI explanations. Device and manufacturer compatibility are still being validated.</p><p class="roadmap"><b>Still to come</b><br>A connection-level firewall and a verified standalone, production-signed release are still missing. DNS rules refuse lookups, not connections. Play Protect status remains unavailable because Android offers no public API. Tessiv cannot certify a device as safe.</p></div><div class="download-panel reveal"><div class="release-top"><img src="logo.svg" alt="" width="58" height="58"><span class="pill">EARLY ACCESS</span></div><h3>Tessiv for Android</h3><p class="release-version">Version 0.1.0 <span>·</span> ARM64 preview</p><p id="download-status">The self-contained preview APK is being prepared. Download will become available after the build is verified.</p><a id="apk-download" class="button download disabled" aria-disabled="true" tabindex="-1">Download Android APK</a><p class="download-spec">Android 8.0 or later · ARM64 devices</p><details><summary>Installation & build information</summary><div class="install-info"><p>Download the APK, open it on your phone, and approve installation from your browser when Android asks. Keep Android’s security checks enabled.</p><p>This early-access preview uses a development signing key. A production-signed release is not yet available.</p><p id="apk-integrity">Build verification pending.</p></div></details></div></section>
-<section class="wrap faq"><div><p class="eyebrow">A FEW GOOD QUESTIONS</p><h2>Before you install.</h2></div><div class="questions"><details><summary>Does Tessiv need a server or an account?</summary><p>No account or external analysis server is required for the app’s core features. Audits, settings, and history are stored and processed locally. The optional model is downloaded on request. This website has no trackers or analytics; the APK download is currently disabled.</p></details><details><summary>Is this a full antivirus or firewall?</summary><p>Not today. Tessiv offers explainable application audits. It has a local SHA-256 signature-matching foundation, but its bundled signature database is empty. The optional DNS monitor can refuse lookups, but encrypted DNS and hard-coded addresses bypass it. Network rates and Android data totals are available; a connection-level firewall is still missing.</p></details><details><summary>Can it see when another app uses my camera?</summary><p>Standard Android access does not provide Tessiv with reliable system-wide live camera or microphone events. Tessiv audits permissions and links to Android’s Privacy Dashboard instead.</p></details><details><summary>Will it delete my files automatically?</summary><p>No. Folder access is user-selected through Android’s storage picker. You review selected files and confirm deletion. Results depend on the selected storage provider.</p></details><details><summary>Which phones are supported?</summary><p>This download targets ARM64 Android phones running Android 8.0 or later. Device checks have included Xiaomi phones running Android 10 and Android 15. Some features require newer Android versions, optional access grants or sufficient memory. Broader compatibility and background behavior are still being validated.</p></details></div></section>
-</main><footer class="wrap"><a class="brand" href="#"><img src="logo.svg" width="29" height="29" alt="">tessiv</a><p>Understand your device. Keep your perspective.</p><span>© 2026 Tessiv</span></footer>
-</body></html>
+<article class="feature reveal" id="ai-analyst"><span class="number">09</span><div><h3>Ask for a clearer explanation.</h3><p>The optional AI Security Analyst runs a Google Gemma model entirely on your phone with Google’s LiteRT-LM runtime. Ask questions in “Ask Tessiv”, get plain-language explanations of findings, summaries of your day or week, review priorities and battery clues. <a class="inline-link" href="#ai">How it works and how to set it up</a>.</p><div class="tags"><span>AI Security Analyst</span><span>On-device</span></div></div><div class="feature-aside"><span class="aside-label">IN PERSPECTIVE</span><p>No AI server. The model sees only sanitized facts. Tessiv’s rules decide risk; the model explains and can be wrong.</p></div></article>
+<article class="feature reveal" id="local-record"><span class="number">10</span><div><h3>Keep a useful local record.</h3><p>Revisit audits and observed changes in the activity timeline. Explore a folder you choose, identify large or duplicate files within supported limits, and confirm selected file deletion through Android’s storage picker.</p><div class="tags"><span>History &amp; file review</span></div></div><div class="feature-aside"><span class="aside-label">IN PERSPECTIVE</span><p>No silent file deletion. Folder inspection is bounded and depends on the storage provider.</p></div></article>
+</div>
+</section>
+
+<section class="ai-section" id="ai" aria-labelledby="ai-title">
+<div class="wrap">
+<div class="section-heading reveal"><p class="eyebrow">AI SECURITY ANALYST</p><h2 id="ai-title">An analyst that lives<br>on <em>your</em> phone.</h2><p>Tessiv’s AI is not a chatbot in the cloud. The model is downloaded once and then runs on your phone’s own processor or graphics chip. There is no Tessiv server, so there is nowhere for your data to go.</p></div>
+<div class="ai-grid">
+<div class="ai-card reveal">
+<span class="aside-label">WHAT STAYS ON YOUR PHONE</span>
+<ul class="checks">
+<li>Your app list, permissions, settings and history</li>
+<li>Every question you ask and every answer</li>
+<li>The facts Tessiv gives the model, which you can inspect under “What Tessiv shared with the AI”</li>
+<li>The model itself, in Tessiv’s private storage</li>
+</ul>
+<p class="small-note">The only network use is the one-time model download you start. Questions and answers are never uploaded, stored on a server or used for training. Once downloaded, the model needs no internet.</p>
+</div>
+<div class="ai-card reveal">
+<span class="aside-label">WHAT YOU NEED</span>
+<dl class="needs">
+<dt>Gemma 4 E2B <span>recommended</span></dt><dd>Phones with 6 GB of RAM or more. A 2.4 GB download, so keep about 3 GB of storage free. No account needed.</dd>
+<dt>Gemma 3 1B</dt><dd>Phones with about 4 GB of RAM. A 557 MB download. Google requires you to accept the Gemma terms on Hugging Face and paste your own free access token. Tessiv never sees your password.</dd>
+<dt>Every phone</dt><dd>Android 8.0 or later on a 64-bit (ARM64) processor. Wi-Fi recommended for the download.</dd>
+</dl>
+</div>
+</div>
+<div class="steps-wrap reveal">
+<h3>Set up the AI in six steps</h3>
+<ol class="steps">
+<li><b>Open Settings.</b> In Tessiv, tap the settings icon at the top right of Home.</li>
+<li><b>Open AI Security Analyst.</b> Turn on “Use AI Security Analyst”. It is off by default.</li>
+<li><b>Keep the recommended model.</b> Tessiv checks your phone’s memory and suggests the model it can run.</li>
+<li><b>Tap “Download model”.</b> The download continues in the background with a progress notification. For Gemma 4 E2B, Tessiv checks the file’s published SHA-256 fingerprint before using it.</li>
+<li><b>Open Ask Tessiv.</b> You’ll find it on Home. Pick a suggestion such as “Which apps can drain my battery?” or type your own question.</li>
+<li><b>Give the first answer a moment.</b> The first start prepares the model for your phone, which can take about a minute. After that it loads in seconds.</li>
+</ol>
+<p class="small-note">On a mid-range Android 15 phone with 8 GB of RAM, answers took about 15 to 35 seconds using the graphics chip. Phones with about 4 GB of RAM use the processor and can take a minute or more. To free memory, the model unloads after a few idle minutes; delete it in AI Security Analyst to free the storage.</p>
+</div>
+</div>
+</section>
+
+<section class="manifesto" id="principles">
+<div class="wrap manifesto-inner reveal">
+<p class="eyebrow">INDEPENDENT BY DESIGN</p>
+<h2>Your security shouldn’t<br>come with a <em>data trade-off.</em></h2>
+<p>There is no Tessiv server. Every audit, check, summary and AI answer is computed on your Android device. No sign-in, no analytics SDK, no ads. Your installed app list, settings and history stay in app-private storage, and exports happen only when you start them. The optional AI model download brings a model in; it never sends your data out.</p>
+<div class="manifesto-points">
+<div><span>01</span><h3>Local processing</h3><p>App inspection, rule evaluation and AI explanations happen on your phone.</p></div>
+<div><span>02</span><h3>No invented certainty</h3><p>Clear observations and limitations. No arbitrary security score.</p></div>
+<div><span>03</span><h3>Deliberate control</h3><p>You choose trusted apps, extra access, and files to remove.</p></div>
+</div>
+</div>
+</section>
+
+<section class="wrap guide" id="guide" aria-labelledby="guide-title">
+<div class="section-heading reveal"><p class="eyebrow">USER GUIDE</p><h2 id="guide-title">From download<br>to first insight.</h2><p>Tessiv is installed directly from this page during the pilot. These steps take about two minutes.</p></div>
+<div class="guide-grid">
+<article class="guide-card reveal"><span class="number">01</span><h3>Install</h3><ol><li>Open this page on your Android phone and tap <b>Download Android APK</b>.</li><li>Open the downloaded file. If Android asks, allow your browser to install apps, then tap <b>Install</b>.</li><li>Google Play Protect may say the app is from an unknown developer, because the pilot is not on Google Play yet. If you downloaded it from this page, you can choose to install anyway. The SHA-256 fingerprint below the download button lets you verify the file.</li></ol></article>
+<article class="guide-card reveal"><span class="number">02</span><h3>First run</h3><ol><li>Read the four short introduction screens.</li><li>Tap <b>Run first application audit</b>. It reads your installed apps and takes a few seconds.</li><li>Home shows the overview, live status, cache size and Ask Tessiv.</li></ol></article>
+<article class="guide-card reveal"><span class="number">03</span><h3>Find your way</h3><ul><li><b>Home</b>: device overview, live status, cache cleaner and Ask Tessiv.</li><li><b>Network</b>: DNS monitor, lookups, data use by app and rules.</li><li><b>Applications</b>: every app with its signals, filters and trust.</li><li><b>Privacy</b>: who holds each of the 12 access types.</li><li><b>Activity</b>: your local timeline, with daily and weekly summaries.</li></ul></article>
+<article class="guide-card reveal"><span class="number">04</span><h3>Optional access</h3><p>Tessiv asks only when you use a feature that needs it:</p><ul><li><b>Usage access</b>: data use, cache sizes and battery clues.</li><li><b>VPN</b>: the DNS monitor, which handles DNS only.</li><li><b>Notifications</b>: alerts from the background watch.</li><li><b>Accessibility</b>: automatic cleaning of selected app caches.</li><li><b>All files access</b>: Android’s clear-all-cache dialog on Android 11+.</li></ul></article>
+<article class="guide-card reveal"><span class="number">05</span><h3>AI analyst</h3><p>Turn it on in Settings › AI Security Analyst and download the recommended model. <a class="inline-link" href="#ai">Full setup steps</a>. Under any answer, “What Tessiv shared with the AI” shows exactly what the model saw.</p></article>
+<article class="guide-card reveal"><span class="number">06</span><h3>Update or remove</h3><ul><li><b>Update</b>: download the newer APK from this page and install it over the old one. Your data stays.</li><li><b>Remove</b>: uninstall Tessiv in Android settings. All its data, including the AI model, is deleted.</li><li><b>Google Play</b>: when Tessiv arrives there, uninstall the pilot first, because the store version will be signed with a different key.</li></ul></article>
+</div>
+</section>
+
+<section class="wrap release" id="download">
+<div class="reveal">
+<p class="eyebrow">PILOT RELEASE</p>
+<h2>A free pilot.<br>Built to grow.</h2>
+<p class="release-description">This is the first pilot version of Tessiv. It is free: no payments, no ads and no registration. It already includes app and device audits, special access review, background watch, DNS monitoring, network insight, cache cleaning, live status and the on-device AI Security Analyst. More advanced features will be added over time, and Tessiv will be published on Google Play.</p>
+<p class="roadmap"><b>On the roadmap</b>A connection-level firewall, a production-signed release on Google Play, and testing on more phones and manufacturers. DNS rules refuse lookups, not connections, and Play Protect status stays unavailable because Android offers no public API. Tessiv cannot certify a device as safe.</p>
+</div>
+<div class="download-panel reveal">
+<div class="release-top"><img src="logo.svg" alt="" width="58" height="58"><span class="pill">FREE PILOT</span></div>
+<h3>Tessiv for Android</h3>
+<p class="release-version">Version 0.1.0 <span>·</span> Pilot <span>·</span> ARM64</p>
+<p id="download-status">The pilot APK is being prepared. Download will become available after the build is verified.</p>
+<a id="apk-download" class="button download disabled" aria-disabled="true" tabindex="-1">Download Android APK</a>
+<p class="download-spec">Android 8.0 or later · 64-bit ARM phones · AI: 6 GB RAM recommended</p>
+<details>
+<summary>Installation &amp; build information</summary>
+<div class="install-info">
+<p>Open the APK on your phone and approve installation from your browser when Android asks. Keep Android’s security checks enabled; Play Protect may warn because the pilot is not on Google Play yet.</p>
+<p>This pilot is signed with a development key. Uninstall it before installing the future Google Play version.</p>
+<p id="apk-integrity">Build verification pending.</p>
+</div>
+</details>
+</div>
+</section>
+
+<section class="wrap faq">
+<div><p class="eyebrow">A FEW GOOD QUESTIONS</p><h2>Before you install.</h2></div>
+<div class="questions">
+<details><summary>Does Tessiv need a server or an account?</summary><p>No. There is no Tessiv server and no account. Audits, settings, history and AI answers are processed and stored on your phone. The only downloads are the app itself and, if you choose, the AI model. This website uses no cookies, trackers or analytics.</p></details>
+<details><summary>Does the AI send my data anywhere?</summary><p>No. The AI model runs on your phone. Your questions, its answers and the facts it reads never leave the device and are not used for training. You can see exactly what the model was given under every answer, and it works without internet once downloaded.</p></details>
+<details><summary>Is Tessiv really free?</summary><p>Yes. This pilot is free, with no payments, no ads and no registration. It exists to test Tessiv on real phones before the Google Play release.</p></details>
+<details><summary>Will Tessiv come to Google Play?</summary><p>Yes, that is the plan. More advanced features will be added during the pilot, and Tessiv will then be published on Google Play. Uninstall the pilot before installing the store version.</p></details>
+<details><summary>Is this a full antivirus or firewall?</summary><p>Not today. Tessiv offers explainable application audits. It has a local SHA-256 signature-matching foundation, but its bundled signature database is empty. The optional DNS monitor can refuse lookups, but encrypted DNS and hard-coded addresses bypass it. Network rates and Android data totals are available; a connection-level firewall is still missing.</p></details>
+<details><summary>Can it see when another app uses my camera?</summary><p>Standard Android access does not provide Tessiv with reliable system-wide live camera or microphone events. Tessiv audits permissions and links to Android’s Privacy Dashboard instead.</p></details>
+<details><summary>Will it delete my files automatically?</summary><p>No. Folder access is user-selected through Android’s storage picker. You review selected files and confirm deletion. Results depend on the selected storage provider.</p></details>
+<details><summary>Which phones are supported?</summary><p>64-bit (ARM64) Android phones running Android 8.0 or later. The pilot has been tested on phones running Android 10 with 4 GB of RAM and Android 15 with 8 GB of RAM. Some features need newer Android versions, optional access or enough memory; the AI needs about 4 GB of RAM, and 6 GB or more for the recommended model.</p></details>
+</div>
+</section>
+</main>
+<footer class="wrap">
+<a class="brand" href="#"><img src="logo.svg" width="29" height="29" alt="">tessiv</a>
+<p>Understand your device. Keep your perspective. Pilot version 0.1.0.</p>
+<span>© 2026 Tessiv</span>
+</footer>
+</body>
+</html>

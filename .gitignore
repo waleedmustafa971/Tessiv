@@ -31,3 +31,7 @@ media/film/voice/
 media/film/voices/
 media/film/build/
 media/film/shots/
+
+# Website deploy output and Vercel project link
+landing/.site/
+landing/.vercel/

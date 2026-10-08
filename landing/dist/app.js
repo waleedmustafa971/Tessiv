@@ -23,7 +23,7 @@
     const link = document.getElementById('apk-download');
     link.href = release.file; link.download = release.file.split('/').pop();
     link.classList.remove('disabled'); link.removeAttribute('aria-disabled'); link.removeAttribute('tabindex');
-    document.getElementById('download-status').textContent = 'Self-contained preview. No Metro or development server required. ' + (release.bytes / 1048576).toFixed(1) + ' MB download.';
+    document.getElementById('download-status').textContent = 'Free pilot build ' + release.version + '. Everything runs on your phone. ' + (release.bytes / 1048576).toFixed(1) + ' MB download.';
     document.getElementById('apk-integrity').textContent = 'SHA-256: ' + release.sha256;
   }).catch(() => {});
 })();

@@ -1,4 +1,4 @@
-param([string]$Apk = (Join-Path $PSScriptRoot '../android/app/build/outputs/apk/standalone/app-standalone.apk'))
+param([string]$Apk = (Join-Path $PSScriptRoot '../android/app/build/outputs/apk/standalone/app-standalone.apk'), [string]$OutDir = (Join-Path $PSScriptRoot 'dist'))
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $Apk = (Resolve-Path -LiteralPath $Apk).Path
@@ -16,10 +16,10 @@ $badging = (& $aapt dump badging $Apk) -join "`n"
 if ($LASTEXITCODE -ne 0 -or $badging -notmatch "package: name='dev.tessiv.security' versionCode='1' versionName='0.1.0'" -or $badging -match 'application-debuggable') { throw 'Expected a non-debuggable Tessiv 0.1.0 APK. Check the standalone build configuration.' }
 & $signer.FullName verify --verbose $Apk
 if ($LASTEXITCODE -ne 0) { throw 'APK signing verification failed.' }
-$directory = Join-Path $PSScriptRoot 'dist/downloads'
+$directory = Join-Path $OutDir 'downloads'
 New-Item -ItemType Directory -Force $directory | Out-Null
-$filename = 'tessiv-0.1.0-arm64-preview.apk'
+$filename = 'tessiv-0.1.0-pilot-arm64.apk'
 Copy-Item -LiteralPath $Apk -Destination (Join-Path $directory $filename)
 $release = @{version='0.1.0'; verified=$true; file="downloads/$filename"; sha256=(Get-FileHash -LiteralPath $Apk -Algorithm SHA256).Hash.ToLowerInvariant(); bytes=(Get-Item -LiteralPath $Apk).Length}
-[System.IO.File]::WriteAllText((Join-Path $PSScriptRoot 'dist/release.json'), ($release | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
+[System.IO.File]::WriteAllText((Join-Path $OutDir 'release.json'), ($release | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
 Write-Output 'Bundled APK and signature verified. Download enabled. Physical-device standalone testing must still be recorded separately.'

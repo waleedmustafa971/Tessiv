@@ -1,7 +1,8 @@
 import http from 'node:http';
 import {createReadStream, existsSync, statSync} from 'node:fs';
 import {resolve, extname, sep} from 'node:path';
-const root = resolve(import.meta.dirname, 'dist');
+// Serves dist/ by default; `node landing/serve.mjs .site` previews the assembled deploy folder.
+const root = resolve(import.meta.dirname, process.argv[2] ?? 'dist');
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.json':'application/json','.apk':'application/vnd.android.package-archive','.mp4':'video/mp4','.vtt':'text/vtt; charset=utf-8','.jpg':'image/jpeg','.png':'image/png'};
 http.createServer((req,res) => {
   let path;
