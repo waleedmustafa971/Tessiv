@@ -5,7 +5,7 @@ $Apk = (Resolve-Path -LiteralPath $Apk).Path
 $archive = [System.IO.Compression.ZipFile]::OpenRead($Apk)
 try {
  if (-not $archive.GetEntry('assets/index.android.bundle')) { throw 'APK is Metro-dependent: missing bundled JavaScript. Build assembleStandalone first.' }
- if (-not $archive.GetEntry('lib/arm64-v8a/libhermes.so')) { throw 'Expected ARM64 Hermes library not found.' }
+ if (-not ($archive.GetEntry('lib/arm64-v8a/libhermesvm.so') -or $archive.GetEntry('lib/arm64-v8a/libhermes.so'))) { throw 'Expected ARM64 Hermes library not found.' }
 } finally { $archive.Dispose() }
 $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android/Sdk' }
 $signer = Get-ChildItem -LiteralPath (Join-Path $sdk 'build-tools') -Filter apksigner.bat -Recurse | Sort-Object FullName -Descending | Select-Object -First 1

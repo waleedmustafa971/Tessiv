@@ -289,3 +289,29 @@ Status: standard-mode source implemented with local checks; acceptance criteria 
   - Audio: voice ducks the music, two music copies are crossfaded to cover the length, peak -1.0 dBFS, mean -18.5 dB.
   - Raw screenshots, the voice model, the music download and render intermediates are gitignored.
 - **Test phone state:** the accessibility auto-clean service is re-enabled; the DNS monitor was running; dark theme; background watch 1 h; screen timeout 30 min. The Qwen stand-in is still imported (delete it in AI Security Analyst), and `/sdcard/Download/qwen3-0.6b-test.litertlm` remains.
+
+## AI analyst: battery clues, question routing, GPU attempt - 2026-10-08
+
+- **Why the user got "not known":** Android does not give regular apps per-app battery use (only system apps with BATTERY_STATS), and the AI had no power-related facts. That answer was honest but not useful.
+- **Battery clues** (`PowerFacts`, sent only for battery questions):
+  - The phone's battery state.
+  - Apps with unrestricted battery (exempt from optimization), with Tessiv excluded because it needs that for the watch.
+  - Apps with background location, and the number of user apps that start at boot.
+  - Top screen time and foreground-service time over about the last 24 hours, from UsageStatsManager. Android's daily buckets start before midnight, so "today" would overstate; one MIUI app showed 884 minutes at 09:11.
+  - Top data use today.
+  - A note that these are clues, not measurements.
+  - A new knowledge entry explains where the real per-app list lives (Settings > Battery). For battery questions the prompt also forbids calling any app "the one using the most power".
+- **Question routing** (`QuestionRouter`): free-form questions now carry only the related data. Topics are battery, network, activity, review, device and access; access questions list which apps hold that capability. Unrecognised questions get review plus today's activity. The prompt cap fell from 5,200 to 3,600 characters, answers from 180 to 120 words (max 256 output tokens), and the model is preloaded when Ask Tessiv opens.
+- **GPU:** the app now declares `libOpenCL*.so` as optional native libraries. Without that declaration, Android 12+ blocks an app from loading the vendor OpenCL driver. Each model tries the GPU once. A crash guard (`GpuProbe`) records progress before GPU init and before the first GPU answer, so if a driver crash kills the process, the next load uses the CPU. On the test phone (Mali-G52, Android 10), OpenCL loaded, but the Qwen stand-in file is a CPU-only build: the GPU delegate does not support `odml.swiglu`. Tessiv fell back to the CPU cleanly in about 5 s and remembers it. The GPU benefit is unmeasured until a GPU-capable model runs on a capable phone. The AI settings screen shows which chip is used.
+- **Measured on the 4 GB test phone (Qwen3-0.6B stand-in, CPU):**
+
+  | Run | Prompt | First word | Full answer | Wall time | Answer |
+  | --- | --- | --- | --- | --- | --- |
+  | Old build, "Which app consumes the most power?" | 5,200 cap | – | – | 51 s, model load included | 78 characters, "not known" |
+  | New build, "Which apps can drain my battery?" | 3,298 characters | 32.0 s | 56.7 s | – | Correct: unrestricted apps listed, Settings > Battery steps, says Tessiv cannot see per-app drain |
+  | New build, "Who can read my notifications" | 1,999 characters | 23.7 s | 33.2 s | – | Correctly names Android Auto |
+
+  - On the first new-build battery run, the stand-in still wrote "use the most power". The battery rule fixed that.
+  - The stand-in still adds a needless "Tessiv cannot see…" opener. Reading the prompt dominates the time on this 2020 MT6768 CPU, at roughly 30 to 40 tokens per second.
+- Tests: 51 JVM (routing, power facts, battery rule, knowledge retrieval), 17 Node, 13 UI, TypeScript. `landing/prepare-download.ps1` now accepts React Native 0.83's `libhermesvm.so`. Its `release.json` change was reverted so the site download stays disabled.
+- **Still pending:** Gemma 4 E2B on a phone with 6 GB or more of RAM, whose answer quality and GPU support are unknown; only the 4 GB phone was connected.

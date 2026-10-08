@@ -104,7 +104,7 @@ export default function AiAnalyst() {
         <SettingsRow
           title="Inference"
           value={engine === 'ready' ? 'Loaded' : engine === 'generating' ? 'Running' : engine === 'loading' ? 'Loading…' : engine === 'error' ? 'Error' : 'Not loaded'}
-          detail={`${status.engine.loadMillis ? `Last load took ${(status.engine.loadMillis / 1000).toFixed(1)} s. ` : ''}Device RAM: ${formatBytes(status.engine.deviceRamAvailable)} free of ${formatBytes(status.engine.deviceRamTotal)}. The model uses roughly 1 GB while loaded.${status.engine.error ? ` ${status.engine.error}` : ''}`}
+          detail={`${status.engine.backend ? `Running on the ${status.engine.backend === 'gpu' ? 'graphics chip (GPU)' : 'processor (CPU)'}. ` : ''}${status.engine.gpu === 'failed' ? 'The graphics chip did not work with this model, so the processor is used. ' : ''}${status.engine.loadMillis ? `Last load took ${(status.engine.loadMillis / 1000).toFixed(1)} s. ` : ''}Device RAM: ${formatBytes(status.engine.deviceRamAvailable)} free of ${formatBytes(status.engine.deviceRamTotal)}. The model uses roughly 1 GB while loaded.${status.engine.error ? ` ${status.engine.error}` : ''}`}
         />
       </Surface>
 

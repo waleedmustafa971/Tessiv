@@ -52,6 +52,8 @@ object AiService {
     @Volatile var state = EngineState.UNLOADED; private set
     @Volatile private var error: String? = null
     @Volatile private var loadMillis = 0L
+    /** "gpu" or "cpu" once loaded. */
+    @Volatile private var backendName: String? = null
     @Volatile private var idle: ScheduledFuture<*>? = null
     @Volatile private var knowledge: KnowledgeBase? = null
     @Volatile var download: ModelDownloader? = null
@@ -91,6 +93,7 @@ object AiService {
                 .put("source", meta.optString("source").ifEmpty { null } ?: JSONObject.NULL))
             .put("storageBytes", files.usage())
             .put("engine", JSONObject().put("state", state.name.lowercase()).put("loadMillis", loadMillis).put("error", error ?: JSONObject.NULL)
+                .put("backend", backendName ?: JSONObject.NULL).put("gpu", GpuProbe.state(db(context)))
                 .put("deviceRamTotal", info.totalMem).put("deviceRamAvailable", info.availMem))
             .put("download", JSONObject().put("active", downloading).put("downloaded", if (downloading) downloadProgress.first else files.resumeOffset())
                 .put("total", if (downloading) downloadProgress.second else spec.expectedBytes).put("error", downloadError ?: JSONObject.NULL))
@@ -116,10 +119,19 @@ object AiService {
         AiCapability.canLoadNow(info.availMem, files.spec)?.let { throw IllegalStateException(it) }
         state = EngineState.LOADING; error = null
         val started = SystemClock.elapsedRealtime()
+        fun config(backend: Backend) = EngineConfig(modelPath = files.model.absolutePath, backend = backend, maxNumTokens = 2048, cacheDir = context.cacheDir.absolutePath)
         try {
-            val e = Engine(EngineConfig(modelPath = files.model.absolutePath, backend = Backend.CPU(), maxNumTokens = 2048, cacheDir = context.cacheDir.absolutePath))
-            e.initialize()
+            var e: Engine? = null
+            if (GpuProbe.shouldTry(db(context))) {
+                // A broken vendor GPU driver can kill the process outright, which no catch sees. The probe is marked
+                // before the attempt, so if Tessiv dies here the next load skips the GPU (see GpuProbe).
+                GpuProbe.begin(db(context))
+                try { e = Engine(config(Backend.GPU())).also { it.initialize() }; backendName = "gpu"; GpuProbe.loaded(db(context)) }
+                catch (t: Throwable) { GpuProbe.fail(db(context)); Log.i("TessivAi", "gpu unavailable (${t.javaClass.simpleName}); using cpu"); e = null }
+            }
+            if (e == null) { e = Engine(config(Backend.CPU())).also { it.initialize() }; backendName = "cpu" }
             engine = e; loadMillis = SystemClock.elapsedRealtime() - started; state = EngineState.READY
+            Log.i("TessivAi", "engine loaded: backend=$backendName ms=$loadMillis")
         } catch (t: Throwable) {
             state = EngineState.ERROR
             error = if (t is UnsatisfiedLinkError) "The LiteRT-LM runtime could not be loaded on this device." else "The model could not be loaded (${t.javaClass.simpleName}). Try unloading other apps or re-downloading the model."
@@ -134,7 +146,7 @@ object AiService {
         worker.execute {
             try { conversation?.close() } catch (_: Exception) {}
             try { engine?.close() } catch (_: Exception) {}
-            conversation = null; engine = null
+            conversation = null; engine = null; backendName = null
             if (state != EngineState.ERROR) state = EngineState.UNLOADED
         }
     }
@@ -173,13 +185,15 @@ object AiService {
                 ensureLoaded(app)
                 state = EngineState.GENERATING
                 val conv = engine!!.createConversation(ConversationConfig(systemInstruction = Contents.of(PromptBuilder.system),
-                    samplerConfig = SamplerConfig(40, 0.9, 0.3, 0), maxOutputToken = 360,
+                    samplerConfig = SamplerConfig(40, 0.9, 0.3, 0), maxOutputToken = 256,
                     // Hidden reasoning would spend the small output budget on text the user never sees.
                     thinkingConfig = ThinkingConfig(false)))
                 conversation = conv
                 val finished = CountDownLatch(1)
                 emit(requestId, "status", "generating")
+                if (backendName == "gpu") GpuProbe.generating(db(app))
                 var chunks = 0; var visible = 0; var inThought = false
+                val sent = SystemClock.elapsedRealtime(); var firstToken = 0L
                 conv.sendMessageAsync(prompt, object : MessageCallback {
                     override fun onMessage(message: Message) {
                         chunks++
@@ -187,20 +201,23 @@ object AiService {
                         var t = text(message)
                         if (t.contains("<think>")) { inThought = true; t = t.substringBefore("<think>") }
                         if (inThought) { if (t.contains("</think>")) { inThought = false; t = t.substringAfter("</think>") } else t = "" }
-                        if (t.isNotEmpty()) { visible += t.length; emit(requestId, "token", t) }
+                        if (t.isNotEmpty()) { if (firstToken == 0L) firstToken = SystemClock.elapsedRealtime() - sent; visible += t.length; emit(requestId, "token", t) }
                     }
                     override fun onDone() { finished.countDown() }
                     override fun onError(throwable: Throwable) { emit(requestId, "error", "Generation stopped: ${throwable.message ?: throwable.javaClass.simpleName}"); finished.countDown() }
                 })
                 if (!finished.await(3, TimeUnit.MINUTES)) { conv.cancelProcess(); emit(requestId, "error", "The answer took too long and was stopped.") }
                 // Counts only; prompts and answers are never logged.
-                Log.i("TessivAi", "generation finished: chunks=$chunks visibleChars=$visible")
+                Log.i("TessivAi", "generation finished: backend=$backendName promptChars=${prompt.length} firstTokenMs=$firstToken totalMs=${SystemClock.elapsedRealtime() - sent} chunks=$chunks visibleChars=$visible")
+                if (backendName == "gpu") GpuProbe.finished(db(app), visible > 0)
                 if (cancelled == requestId) emit(requestId, "status", "cancelled")
                 else if (visible == 0) emit(requestId, "error", "The model finished without a readable answer. Try asking again, or use the published Gemma 3 1B model.")
                 try { conv.close() } catch (_: Exception) {}
                 conversation = null
                 emit(requestId, "done")
             } catch (e: Exception) {
+                // A Java-level error is not a driver crash; it must not disable the GPU next time.
+                if (backendName == "gpu") GpuProbe.finished(db(app), false)
                 emit(requestId, "error", e.message ?: "The AI analyst is unavailable.")
             } finally {
                 if (state == EngineState.GENERATING) state = EngineState.READY
@@ -255,6 +272,7 @@ object AiService {
 
     private fun recordInstall(context: Context, sha: String, source: String) {
         error = null; downloadError = null; if (state == EngineState.ERROR) state = EngineState.UNLOADED
+        GpuProbe.reset(db(context))
         db(context).setSetting("aiModel", JSONObject().put("sha256", sha).put("installedAt", System.currentTimeMillis()).put("source", source).toString())
         db(context).event("system", "neutral", "AI model installed", "${spec(context).name} stored in Tessiv's private storage ($source). SHA-256 $sha.")
     }
@@ -268,6 +286,26 @@ object AiService {
         error = null; state = EngineState.UNLOADED
         return ok
     }
+}
+
+/**
+ * Remembers whether the GPU backend works on this phone. Until one GPU answer has completed, "testing" is written
+ * before each GPU load or generation and cleared when it returns normally (also after errors or cancel). Finding it
+ * still set at the next load means the process died inside the GPU driver, so the GPU is not tried again for this model.
+ */
+object GpuProbe {
+    private const val KEY = "aiGpuProbe"
+    fun state(db: SecurityDatabase) = db.setting(KEY, "untested")
+    fun shouldTry(db: SecurityDatabase): Boolean {
+        if (state(db) == "testing") { db.setSetting(KEY, "failed"); db.event("system", "neutral", "AI graphics acceleration turned off", "The model stopped while starting on the graphics chip, so Tessiv uses the processor instead.") }
+        return state(db) != "failed"
+    }
+    fun begin(db: SecurityDatabase) { if (state(db) != "ok") db.setSetting(KEY, "testing") }
+    fun loaded(db: SecurityDatabase) { if (state(db) == "testing") db.setSetting(KEY, "loaded") }
+    fun generating(db: SecurityDatabase) { if (state(db) == "loaded") db.setSetting(KEY, "testing") }
+    fun finished(db: SecurityDatabase, answered: Boolean) { if (state(db) == "testing") db.setSetting(KEY, if (answered) "ok" else "loaded") }
+    fun fail(db: SecurityDatabase) = db.setSetting(KEY, "failed")
+    fun reset(db: SecurityDatabase) = db.setSetting(KEY, "untested")
 }
 
 /** Foreground service so a ~560 MB download survives the app going to the background. The token is never persisted. */

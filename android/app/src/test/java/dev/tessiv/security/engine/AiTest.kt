@@ -167,4 +167,38 @@ class AiTest {
    root.deleteRecursively()
   } finally { server.stop(0) }
  }
+ @Test fun questionsAreRoutedToTheDataTheyNeed() {
+  val battery=QuestionRouter.topics("Which app consumes the most power?")
+  assertTrue(QuestionRouter.Topic.BATTERY in battery);assertFalse(QuestionRouter.Topic.ACTIVITY in battery)
+  assertEquals(setOf(QuestionRouter.Topic.NETWORK,QuestionRouter.Topic.ACTIVITY),QuestionRouter.topics("What was uploading data today?"))
+  assertEquals(listOf("NOTIFICATION_ACCESS"),QuestionRouter.accessSignals("Who can read my notifications?"))
+  assertEquals(listOf("PRECISE_LOCATION_GRANTED","BACKGROUND_LOCATION"),QuestionRouter.accessSignals("Is anything tracking my location?"))
+  assertTrue(QuestionRouter.topics("hello there").isEmpty());assertTrue(QuestionRouter.accessSignals("Summarize everything over the week").isEmpty())
+ }
+ @Test fun powerFactsGiveCluesNotMeasurements() {
+  fun app(name: String, system: Boolean, special: List<String> = emptyList(), boot: Boolean = false)=JSONObject().put("name",name).put("system",system)
+   .put("special",JSONArray(special.map { JSONObject().put("id",it).put("state","allowed") }))
+   .put("permissions",JSONArray(if(boot) listOf(JSONObject().put("name","android.permission.RECEIVE_BOOT_COMPLETED").put("granted",true)) else emptyList()))
+  val apps=listOf(app("System thing",true,listOf("battery_unrestricted")),app("Chat",false,listOf("battery_unrestricted","background_location"),boot=true),app("Notes",false,boot=true),app("Game",false))
+  val usage=listOf(PowerFacts.Usage("Game",95,0,12.5),PowerFacts.Usage("Chat",20,180,40.0),PowerFacts.Usage("Notes",0,0,0.0))
+  val f=PowerFacts.build(apps,usage,JSONObject().put("levelPercent",54))
+  assertTrue(f.getString("note").contains("does not let regular apps"))
+  val unrestricted=f.getJSONObject("unrestrictedBattery")
+  assertEquals(2,unrestricted.getInt("count"));assertEquals(1,unrestricted.getInt("installedByUser"));assertEquals("Chat",unrestricted.getJSONArray("apps").getString(0))
+  assertEquals(1,f.getJSONObject("backgroundLocation").getInt("count"));assertEquals(2,f.getInt("userAppsThatStartAtBoot"))
+  assertEquals("Game",f.getJSONArray("screenTimeLast24h").getJSONObject(0).getString("app"))
+  val service=f.getJSONArray("backgroundServiceTimeLast24h");assertEquals(1,service.length());assertEquals(180,service.getJSONObject(0).getInt("minutes"))
+  assertEquals("Chat",f.getJSONArray("dataUsedToday").getJSONObject(0).getString("app"));assertEquals(54,f.getJSONObject("phoneBattery").getInt("levelPercent"))
+  assertTrue(PowerFacts.build(apps,null,null).getString("usageToday").contains("Usage access"))
+  assertFalse(PowerFacts.build(apps,null,null).has("phoneBattery"))
+ }
+ @Test fun batteryQuestionsCarryTheNoMeasurementRule() {
+  val prompt=PromptBuilder.build(PromptBuilder.Task.ASK,JSONObject(),question="Which app drains the battery?")
+  assertTrue(prompt.contains("cannot measure how much power"))
+  assertFalse(PromptBuilder.build(PromptBuilder.Task.ASK,JSONObject(),question="Who can read my notifications?").contains("cannot measure how much power"))
+ }
+ @Test fun batteryQuestionsFindTheBatteryNote() {
+  val kb=KnowledgeBase.parse(File("android/app/src/main/assets/security-knowledge.json").readText())
+  assertEquals("battery",kb.search("Which app drains my battery the most?").first().id)
+ }
 }

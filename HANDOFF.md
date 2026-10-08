@@ -14,6 +14,7 @@ Updated: 2026-10-08, Asia/Dubai. Read this first, then `AGENTS.md`, `ROADMAP.md`
   - Release signing.
   - Public hosting of the landing page.
   - Its download stays disabled.
+- AI analyst (2026-10-08, later): battery clues, question routing, smaller prompts, GPU attempt with crash guard (`GpuProbe`; state in setting `aiGpuProbe`, reset on model install). See PROGRESS.md for timings. Next: Gemma 4 E2B on a phone with 6 GB or more of RAM.
 - Film: `media/film/README.md` covers the inputs and how to re-render. Before re-rendering, recapture the screenshots, which are gitignored.
 - Codex: `codex exec -s workspace-write -C <dir> -o <file> - < brief.md` (the brief must go through stdin; the PowerShell shim breaks quoted prompts). Review its output for encoding damage.
 

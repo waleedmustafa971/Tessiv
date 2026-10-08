@@ -20,7 +20,7 @@ export type AiStatus = {
     source: string | null;
   };
   storageBytes: number;
-  engine: { state: string; loadMillis: number; error: string | null; deviceRamTotal: number; deviceRamAvailable: number };
+  engine: { state: string; loadMillis: number; error: string | null; deviceRamTotal: number; deviceRamAvailable: number; backend?: 'gpu' | 'cpu' | null; gpu?: string };
   download: { active: boolean; downloaded: number; total: number; error: string | null };
   idleMinutes: number;
   gated: boolean;

@@ -212,3 +212,83 @@ object EventDigest {
             .put("notable", JSONArray(notable.map { JSONObject().put("type", Sanitizer.label(it.optString("title"))).put("severity", it.optString("severity")).put("detail", Sanitizer.text(it.optString("detail"), 160)) }))
     }
 }
+
+/** Decides which parts of Tessiv's data a free-form question needs, so the model reads less and answers sooner. */
+object QuestionRouter {
+    enum class Topic { BATTERY, NETWORK, ACTIVITY, REVIEW, DEVICE, ACCESS }
+
+    private val topicWords = mapOf(
+        Topic.BATTERY to setOf("battery", "batteries", "power", "drain", "drains", "draining", "charge", "charging", "energy", "consume", "consumes", "consuming", "consumption", "heat", "hot", "warm", "overheating", "standby", "background"),
+        Topic.NETWORK to setOf("data", "upload", "uploads", "uploading", "download", "downloading", "internet", "network", "dns", "traffic", "sending", "send", "sends", "wifi", "mobile", "lookups", "website", "websites", "domain", "domains", "online"),
+        Topic.ACTIVITY to setOf("today", "happened", "happen", "unusual", "changed", "change", "changes", "new", "installed", "install", "updated", "update", "updates", "week", "recent", "recently", "removed", "lately", "yesterday"),
+        Topic.REVIEW to setOf("review", "risk", "risky", "suspicious", "dangerous", "danger", "flagged", "flag", "malware", "virus", "viruses", "safe", "first", "priority", "worry", "threat", "threats", "spy", "spyware", "hacked", "trust"),
+        Topic.DEVICE to setOf("device", "bootloader", "root", "rooted", "patch", "lock", "screen", "encryption", "encrypted", "debugging", "usb", "developer", "secure", "security"),
+        Topic.ACCESS to setOf("access", "permission", "permissions", "camera", "microphone", "mic", "location", "notification", "notifications", "accessibility", "overlay", "admin", "contacts", "sms", "messages", "files", "storage", "listen", "listening", "read", "see", "track", "tracking"),
+    )
+
+    /** Capability words mapped to the signal names [FindingFacts.signals] produces. */
+    private val accessWords = listOf(
+        setOf("camera") to listOf("CAMERA_GRANTED"),
+        setOf("microphone", "mic", "listen", "listening", "record") to listOf("MICROPHONE_GRANTED"),
+        setOf("location", "track", "tracking", "gps") to listOf("PRECISE_LOCATION_GRANTED", "BACKGROUND_LOCATION"),
+        setOf("notification", "notifications") to listOf("NOTIFICATION_ACCESS"),
+        setOf("accessibility") to listOf("ACCESSIBILITY_ENABLED"),
+        setOf("overlay", "draw") to listOf("OVERLAY_ALLOWED"),
+        setOf("admin", "administrator") to listOf("DEVICE_ADMIN_ACTIVE"),
+        setOf("sms", "messages", "texts") to listOf("SMS_READ_GRANTED"),
+        setOf("contacts") to listOf("CONTACTS_GRANTED"),
+        setOf("files", "storage") to listOf("ALL_FILES_ACCESS"),
+        setOf("install", "sideload") to listOf("CAN_INSTALL_APPS"),
+        setOf("usage") to listOf("USAGE_ACCESS"),
+    )
+
+    private fun words(q: String) = Regex("[a-z]+").findAll(q.lowercase()).map { it.value }.toSet()
+
+    fun topics(question: String): Set<Topic> { val w = words(question); return topicWords.filterValues { it.any(w::contains) }.keys }
+
+    fun accessSignals(question: String): List<String> { val w = words(question); return accessWords.filter { (k, _) -> k.any(w::contains) }.flatMap { it.second }.distinct() }
+}
+
+/**
+ * Battery-related clues. Android does not let regular apps read per-app battery use, so this never claims to
+ * measure drain; it lists what lets an app run (and spend power) in the background, plus screen and data time.
+ */
+object PowerFacts {
+    const val NOTE = "Android does not let regular apps such as Tessiv read how much battery each app uses; only Settings > Battery shows that. " +
+        "These are clues about what can use power, not measurements."
+    private const val BOOT = "android.permission.RECEIVE_BOOT_COMPLETED"
+
+    data class Usage(val app: String, val foregroundMinutes: Long, val serviceMinutes: Long, val dataMb: Double)
+
+    private fun names(apps: List<JSONObject>, limit: Int) = JSONArray(apps.sortedBy { it.optBoolean("system") }.take(limit).map { Sanitizer.label(it.optString("name")) })
+    private fun allowed(app: JSONObject, id: String): Boolean {
+        val s = app.optJSONArray("special") ?: return false
+        return (0 until s.length()).any { s.getJSONObject(it).let { o -> o.optString("id") == id && o.optString("state") == "allowed" } }
+    }
+    private fun requests(app: JSONObject, permission: String): Boolean {
+        val p = app.optJSONArray("permissions") ?: return false
+        return (0 until p.length()).any { p.getJSONObject(it).optString("name") == permission }
+    }
+
+    /** [usage] is null when Tessiv has no Usage access; [battery] comes from the live device status. */
+    fun build(apps: List<JSONObject>, usage: List<Usage>?, battery: JSONObject?, limit: Int = 8): JSONObject {
+        val user = apps.filter { !it.optBoolean("system") }
+        val unrestricted = apps.filter { allowed(it, "battery_unrestricted") }
+        val backgroundLocation = apps.filter { allowed(it, "background_location") }
+        val out = JSONObject().put("note", NOTE)
+        if (battery != null) out.put("phoneBattery", battery)
+        out.put("unrestrictedBattery", JSONObject().put("meaning", "Exempt from Android's battery optimization, so they may keep running in the background.")
+            .put("count", unrestricted.size).put("installedByUser", unrestricted.count { !it.optBoolean("system") }).put("apps", names(unrestricted, limit)))
+        out.put("backgroundLocation", JSONObject().put("count", backgroundLocation.size).put("apps", names(backgroundLocation, limit)))
+        out.put("userAppsThatStartAtBoot", user.count { requests(it, BOOT) })
+        if (usage == null) out.put("usageToday", "Not available: Tessiv has not been given Usage access.")
+        else {
+            fun top(sel: (Usage) -> Number, unit: String) = JSONArray(usage.filter { sel(it).toDouble() > 0 }.sortedByDescending { sel(it).toDouble() }.take(5)
+                .map { JSONObject().put("app", Sanitizer.label(it.app)).put(unit, sel(it)) })
+            out.put("screenTimeLast24h", top({ it.foregroundMinutes }, "minutes"))
+                .put("backgroundServiceTimeLast24h", top({ it.serviceMinutes }, "minutes"))
+                .put("dataUsedToday", top({ it.dataMb }, "mb"))
+        }
+        return out
+    }
+}

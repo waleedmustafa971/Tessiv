@@ -7,12 +7,14 @@ import { Button, Chip, EmptyState, Label, Page, Surface } from '../components/ui
 import { AiAnswer } from '../components/ai';
 import { useSecurity } from '../state/SecurityProvider';
 import { useAiAnswer, useAiStatus, type AiTask } from '../state/useAi';
+import NativeSecurity from '../../specs/NativeSecurity';
 
 const SUGGESTIONS: { label: string; task: AiTask; days?: number }[] = [
   { label: 'Which apps should I review first?', task: 'prioritize' },
   { label: 'Anything unusual happened today?', task: 'summary', days: 1 },
   { label: 'Summarize this week', task: 'summary', days: 7 },
   { label: 'What was uploading data today?', task: 'ask' },
+  { label: 'Which apps can drain my battery?', task: 'ask' },
   { label: 'Why does an app need accessibility?', task: 'ask' },
 ];
 
@@ -36,6 +38,14 @@ export default function AskTessiv({ route }: NativeStackScreenProps<Routes, 'Ask
     setAsked(label);
     void answer.run(task, { packageName, ...options });
   };
+
+  // Loading the model takes several seconds; start it while the user reads the screen or types.
+  const warmed = useRef(false);
+  useEffect(() => {
+    if (warmed.current || !status?.availability.available || status.engine.state !== 'unloaded') return;
+    warmed.current = true;
+    void NativeSecurity.aiLoad().catch(() => undefined);
+  }, [status?.availability.available, status?.engine.state]);
 
   useEffect(() => {
     if (started.current || !status?.availability.available) return;
