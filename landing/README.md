@@ -6,6 +6,8 @@ Static, dependency-free marketing website. Warm off-white, restrained green, edi
 
 The editorial feature list covers app and device audits, all 12 special access types, background watch, DNS monitoring, network insight, cache cleaning, live status, optional on-device AI, and local history/file review. Privacy, FAQ and release limits distinguish implemented capabilities from the missing connection firewall, standalone signed release and unavailable Play Protect status. The APK download remains disabled.
 
+Live site: https://tessiv.vercel.app (build with `landing/build-site.ps1`, then `vercel deploy --prod --yes` from `landing/.site`).
+
 The near-top Film section replaces the hero illustration only after the video fires `loadeddata`; media/source errors restore the illustration. Its reserved hero area prevents layout shifts and missing media never exposes a broken player. The film (`dist/media/tessiv-film.mp4`, poster and `tessiv-film.vtt`) is built by `media/film/` (see its README). Its captions are burned into the picture, so the VTT track is offered but not shown by default. Music: “Clean Soul” by Kevin MacLeod (incompetech.com), CC BY 3.0; credited on the final frame and in `THIRD_PARTY_NOTICES.md`. Native controls and inline playback are enabled, without autoplay. With JavaScript disabled the illustration remains. All website requests stay local to its own assets.
 
 ## Preview and checks
