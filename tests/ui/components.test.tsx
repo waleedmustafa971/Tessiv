@@ -14,6 +14,9 @@ import Network from '../../src/screens/Network';
 import Home from '../../src/screens/Home';
 import CacheCleaner from '../../src/screens/CacheCleaner';
 import AskTessiv from '../../src/screens/AskTessiv';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+// The app wraps every screen in SafeAreaProvider; tests give it fixed metrics.
+const safeArea = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
 import AiAnalyst from '../../src/screens/AiAnalyst';
 import { DeviceEventEmitter } from 'react-native';
 import { Chip } from '../../src/components/ui';
@@ -191,7 +194,7 @@ describe('real UI components with test-only native fixtures', () => {
     aiFixture({});
     let tree: renderer.ReactTestRenderer;
     await act(async () => {
-      tree = renderer.create(<SecurityProvider><AskTessiv {...({ route: { params: { task: 'summary', days: 1 } } } as any)} /></SecurityProvider>);
+      tree = renderer.create(<SafeAreaProvider initialMetrics={safeArea}><SecurityProvider><AskTessiv {...({ route: { params: { task: 'summary', days: 1 } } } as any)} /></SecurityProvider></SafeAreaProvider>);
     });
     const text = JSON.stringify(tree!.toJSON());
     expect(text).toContain('AI Security Analyst is off');
@@ -245,7 +248,7 @@ describe('real UI components with test-only native fixtures', () => {
     (NativeSecurity.aiGenerate as jest.Mock).mockClear();
     let tree: renderer.ReactTestRenderer;
     await act(async () => {
-      tree = renderer.create(<SecurityProvider><AskTessiv {...({ route: { params: undefined } } as any)} /></SecurityProvider>);
+      tree = renderer.create(<SafeAreaProvider initialMetrics={safeArea}><SecurityProvider><AskTessiv {...({ route: { params: undefined } } as any)} /></SecurityProvider></SafeAreaProvider>);
     });
     const chip = tree!.root.findAllByType(Chip).find((c) => c.props.label === 'Which apps should I review first?')!;
     await act(async () => chip.props.onPress());

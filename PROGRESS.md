@@ -333,3 +333,10 @@ Status: standard-mode source implemented with local checks; acceptance criteria 
 - **Compared with the 0.6B stand-in on the 4 GB CPU-only phone** (32 s to the first token, 57 s total): about three times faster, with far better answers.
 - UI copy no longer says the model uses about 1 GB; it shows the selected model's size. Usage access is not granted on this phone, so screen-time clues were reported as unavailable, which is correct.
 - **Left on this phone:** Tessiv with the AI analyst on and Gemma 4 E2B (2.4 GB) in Tessiv's private storage. Delete the model in AI Security Analyst to free the space.
+
+## Ask Tessiv keyboard fix - 2026-10-08
+
+- **Bug (user report):** for a second question, the keyboard covered the question box. Cause: the app targets SDK 36 with edge-to-edge, so from Android 15 the system ignores `adjustResize` and the window no longer shrinks for the keyboard. The box was the last item in a scrolling page, so once an answer made the page long, it sat under the keyboard.
+- **Fix:** Ask Tessiv is now a chat layout. The conversation scrolls, and a pinned question bar sits above the keyboard, using `useKeyboardHeight` plus the navigation-bar inset, because React Native reports the keyboard height without the bar under it. After the first question the suggestions move to a horizontal row above the bar, so the newest answer stays at the bottom; sending a question closes the keyboard. UI tests now wrap the screen in `SafeAreaProvider`, as the app does.
+- **Verified on the Android 15 phone:** the bar sits above the keyboard while typing a second question and above the gesture bar when the keyboard is closed; the second answer (Gemma 4 E2B, GPU, 13.7 s) appears in view. Tests: TypeScript and 13 UI tests pass.
+- Gemma still sometimes words things oddly (one answer called a group "the app Notifications"); prompt tuning is ongoing.
