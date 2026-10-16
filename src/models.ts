@@ -185,6 +185,21 @@ export type AutoCleanStatus = {
   freed?: number;
   last?: { cleaned: number; skipped: number; freed: number; total: number; stopped: boolean; time: number } | null;
 };
+export type IndicatorStatus =
+  | { verified: false; error?: string }
+  | {
+      verified: true;
+      version: number;
+      created: string;
+      sources: { id: string; name: string; url: string; license: string; commit?: string }[];
+      stalkerware: number;
+      watchware: number;
+      packages: number;
+      certificates: number;
+      domains: number;
+      samples: number;
+      officialApps: number;
+    };
 export type BlockerStatus = {
   running: boolean;
   startedAt: number;
@@ -235,6 +250,7 @@ export type Routes = {
   EventDetails: { id: string };
   Licenses: undefined;
   Blocker: undefined;
+  SpywareCheck: undefined;
   ScamCheck: { text?: string; image?: boolean; source?: 'share' | 'selection'; truncated?: boolean; nonce?: number } | undefined;
   DeviceCheck: undefined;
   CacheCleaner: undefined;

@@ -184,9 +184,10 @@ export default function Home() {
           EVERYDAY PROTECTION
         </Label>
         <Label muted size={13}>
-          Check a suspicious message, link, screenshot or QR code. You can also share text to Tessiv from any app.
+          Check for spyware and fake apps, or a suspicious message, link, screenshot or QR code. You can also share text to Tessiv from any app.
         </Label>
-        <Button title="Check a Message" onPress={() => nav.navigate('ScamCheck')} />
+        <Button title="Check for Spyware" onPress={() => nav.navigate('SpywareCheck')} />
+        <Button secondary title="Check a Message" onPress={() => nav.navigate('ScamCheck')} />
         <Button secondary title="Block Internet for Apps" onPress={() => nav.navigate('Blocker')} />
       </Surface>
       <Surface>

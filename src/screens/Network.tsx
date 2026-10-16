@@ -33,7 +33,7 @@ const ruledDomain = (status: NetworkStatus | null, domain: string) =>
   );
 
 export default function Network() {
-  const { act, colors, refresh } = useSecurity();
+  const { act, colors, refresh, data, setting } = useSecurity();
   const nav = useNavigation<NativeStackNavigationProp<Routes>>();
   const [blocker, setBlocker] = useState<BlockerStatus | null>(null);
   const [status, setStatus] = useState<NetworkStatus | null>(null);
@@ -356,6 +356,14 @@ export default function Network() {
             Refused lookups get a "no such domain" answer. A domain rule also
             covers its subdomains. Rules apply while the monitor runs.
           </Label>
+          <Surface>
+            <SettingsRow
+              title="Refuse known stalkerware servers"
+              detail="Domains listed in Tessiv's signed indicator pack. Lookups are refused and noted in Activity."
+              switchValue={data.settings.blockKnownThreats !== 'false'}
+              onSwitch={(v) => void setting('blockKnownThreats', v ? 'true' : 'false')}
+            />
+          </Surface>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <TextInput
               value={domain}

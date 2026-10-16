@@ -26,6 +26,9 @@ object NetworkMonitor {
     private val pending = HashMap<String, JSONObject>()
     @Volatile private var domainRules: Set<String> = emptySet()
     @Volatile private var appRules: Map<Int, String> = emptyMap()
+    @Volatile private var threats: dev.tessiv.security.engine.IndicatorPack? = null
+    @Volatile private var blockThreats = true
+    private val reportedThreats = HashSet<String>()
     private val identities = ConcurrentHashMap<Int, Pair<String?, String>>()
     @Volatile private var resolverCache: Triple<Long, Network?, List<InetAddress>>? = null
 
@@ -41,15 +44,21 @@ object NetworkMonitor {
             }
         }
         domainRules = domains; appRules = apps
+        threats = dev.tessiv.security.threat.Indicators.pack(context)
+        blockThreats = SecurityDatabase.get(context).setting("blockKnownThreats", "true") == "true"
     }
+
+    /** The stalkerware family whose infrastructure this domain belongs to, from the signed indicator pack. */
+    fun threat(domain: String) = threats?.byDomain(domain)
 
     fun blockReason(domain: String, uid: Int): String? {
         appRules[uid]?.let { return "app:$it" }
+        if (blockThreats) threat(domain)?.let { return "threat:${it.name}" }
         return domainRules.firstOrNull { Dns.matches(domain, it) }?.let { "domain:$it" }
     }
 
     @Synchronized fun started(context: Context) {
-        running = true; startedAt = System.currentTimeMillis(); lastError = null; queries = 0; blocked = 0; failed = 0; recent.clear()
+        running = true; startedAt = System.currentTimeMillis(); lastError = null; queries = 0; blocked = 0; failed = 0; recent.clear(); reportedThreats.clear()
         SecurityDatabase.get(context).event("network", "neutral", "DNS monitor started", "Hostname lookups from apps are observed on this device and your DNS rules are enforced. Connections that don't use the system resolver are not covered.")
     }
 
@@ -83,6 +92,11 @@ object NetworkMonitor {
         val (pkg, app) = identity(context, uid)
         val domain = question?.name ?: "(unparsed query)"
         queries++; if (action == "blocked") blocked++; if (action == "failed") failed++
+        question?.let { q -> threat(q.name)?.let { family ->
+            // One timeline entry per domain per monitoring session, so a retrying app cannot flood the history.
+            if (reportedThreats.size < 200 && reportedThreats.add(q.name)) SecurityDatabase.get(context).event("network", "warning", "Lookup of a known stalkerware domain",
+                "$app looked up ${q.name}, listed for ${family.name} in the Echap stalkerware indicators. ${if (action == "blocked") "Tessiv refused it." else "It was allowed because blocking known threats is off."} If you were visiting that company's website this is expected; otherwise an app on this phone may be reporting to it.")
+        } }
         recent.addFirst(JSONObject().put("time", now).put("domain", domain).put("type", question?.let { Dns.typeName(it.type) } ?: "?")
             .put("uid", uid).put("app", app).put("packageName", pkg ?: JSONObject.NULL).put("action", action).put("rcode", rcode ?: JSONObject.NULL)
             .put("addresses", JSONArray(addresses)).put("latency", latency).put("rule", rule ?: JSONObject.NULL))

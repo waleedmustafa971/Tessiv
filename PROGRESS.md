@@ -437,3 +437,46 @@ All three 0.3 features from `FRONTIER_ROADMAP.md` are implemented. They were tes
   - `.env.local`, `.vercel/project.json` and the old 0.1.0 APK URL return 404.
   - At 390 px the new section fits. Headless Chrome needs an iframe to render that width, because its minimum window is 512 px.
 - **On the phone:** the same 0.3.0 APK was installed on the Android 10 test phone and launched standalone with no ADB reverse mapping.
+
+## 0.4: Spyware and fake-app check with a signed indicator pack - 2026-10-16
+
+This follows the external security review (see `FRONTIER_ROADMAP.md`, "Revised order"). Every feature stays free; pricing is deferred. The app is now version 0.4.0 (versionCode 4).
+
+- **Indicator pack:** `assets/indicators/pack.json`, signed into `pack.sig` with a dedicated P-256 key separate from the app key.
+  - `IndicatorPack` verifies the pack against the pinned public key before parsing, with size and count bounds. A tampered pack, or one signed by another key, is refused, and the app then runs only the heuristics.
+  - Sources: Echap stalkerware indicators (CC BY 4.0, commit a15f0ed) and Tessiv's verified official-app signatures.
+  - Contents: 148 stalkerware and 27 monitoring-app families, 646 package names, 992 SHA-1 certificates, 1,540 domains and 2,900 known APK hashes.
+  - Build: `py scripts/build-indicators.py <commit>`, then `node scripts/sign-indicators.mjs`. **The private key is in `%USERPROFILE%\.tessiv\indicator-pack-signing.pem`, outside the repository. Back it up.** Without it, new packs need an app update that pins a new key.
+  - `.gitattributes` keeps the signed files byte-exact.
+- **Official app signatures (7):**
+  - WhatsApp: both rotation keys, from the official APK on whatsapp.com;
+  - Telegram website build: from telegram.org;
+  - Chrome, Gmail, YouTube, Google and Play Store: from the test phone, including rotated keys.
+  - Bank and other Play apps are not listed yet. The test phone has none of them; add them from a phone where they were installed from Play.
+- **Rules (`SpywareRules`, JVM-tested):**
+  - stalkerware certificate match (critical) and package match (high);
+  - monitoring-app match (moderate);
+  - same package as an official app but a different key ("potentially repackaged", high);
+  - an official app's name on an app not installed from Play (high);
+  - no icon plus accessibility, notification or admin access, outside Play (high; informational when from Play);
+  - no icon plus boot plus foreground service, outside Play (moderate);
+  - a system-sounding name that is not signed with the platform key and not from Play (moderate).
+  - Indicators apply only to installed, non-system apps.
+- **Real false positive fixed:**
+  - Echap lists Android's public AOSP testkey under Spyone, so two built-in CTS shim apps on the test phone showed as "known stalkerware".
+  - The builder now drops all nine public AOSP keys; their fingerprints were computed from AOSP `build/target/product/security`. System apps are never matched against indicators.
+  - A test locks this in.
+- **Spyware Check screen:**
+  - groups findings into known stalkerware, fake or modified apps, hidden apps with monitoring access, monitoring apps and worth a look;
+  - shows safety advice (removing an app can alert the person who installed it);
+  - names the source and licence;
+  - never shows a clean phone as safe.
+  - APK hash checks now also compare against the 2,900 known samples.
+- **DNS monitor:** refuses lookups of known stalkerware domains, using a "Refuse known stalkerware servers" switch in Network rules that is on by default. It records one warning per domain per session.
+- **Verified on the Android 10 phone:**
+  - Pack verified on device. After the fix, 306 apps gave "No known spyware found", with one manufacturer remote-control plugin under "Worth a look" (no icon, starts at boot).
+  - With the DNS monitor on, `mxspy.com` and `exactspy.com` were refused and logged as TheTruthSpy domains, while `google.com` resolved. `example.com` and `neverssl.com` failed because of older domain rules on the phone.
+- **Tests:** TypeScript passes, 18 Node tests, 20 UI tests and 72 Kotlin JVM tests.
+- **Final build:** installed on the phone, 94,301,007 bytes, SHA-256 `916fc8672f9a47a5a9db6729300ea06c5eaeb54de03385f6eb0bc89205109eb1`. It is not yet published on the website.
+- **Not tested:** a real stalkerware or repackaged app on the phone (deliberately not installed), and other manufacturers' preinstalled apps, which may need more "Worth a look" tuning.
+- **Build trap:** React Native's bundling task ignores `.cjs` files, so a change only to `src/core/security.cjs` leaves an old bundle in the APK. Add `:app:createBundleStandaloneJsAndAssets --rerun` to the Gradle command when that happens.

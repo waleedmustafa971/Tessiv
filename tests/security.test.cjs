@@ -73,3 +73,15 @@ test('cache plan uses the all-apps dialog only when nothing is kept',()=>{
  assert.equal(cachePlan(apps,apps.map(a=>a.packageName)).mode,'none');
  assert.equal(cachePlan(apps,['not.listed']).mode,'all');
 });
+
+test('spyware summary groups findings by strength of evidence and keeps trusted apps visible but uncounted',()=>{
+ const {spywareSummary}=require('../src/core/security.cjs');
+ const app=(pkg,ids)=>({packageName:pkg,findings:ids.map(id=>({id,severity:'warning'}))});
+ const apps=[app('a.known',['stalkerware_certificate','accessibility']),app('b.fake',['repackaged']),app('c.hidden',['hidden_monitoring']),app('d.watch',['monitoring_app']),app('e.plugin',['no_icon_access']),app('f.clean',['source'])];
+ const s=spywareSummary(apps);
+ assert.deepEqual(s.groups.map(g=>g.id),['known','fake','hidden','monitoring','review']);
+ assert.equal(s.serious,3);
+ assert.deepEqual(s.groups[0].apps[0].findings.map(f=>f.id),['stalkerware_certificate']);
+ assert.equal(spywareSummary(apps,['b.fake']).serious,2);
+ assert.equal(spywareSummary([]).groups.length,0);
+});

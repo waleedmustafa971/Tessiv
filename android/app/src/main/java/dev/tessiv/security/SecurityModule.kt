@@ -81,11 +81,12 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
             "cacheKeep" -> value.length<=40000 && (value.isEmpty() || value.split(',').all { it.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) })
             "aiIdleMinutes" -> value in setOf("1","5","15","30")
             "aiModelId" -> dev.tessiv.security.ai.ModelCatalog.byId(value)!=null
-            "onboarded","reducedMotion","notifyApplications","notifyChanges","quietHours","aiEnabled" -> value in setOf("true","false")
+            "onboarded","reducedMotion","notifyApplications","notifyChanges","quietHours","aiEnabled","blockKnownThreats" -> value in setOf("true","false")
             else -> false
         })
         db.setSetting(key,value)
         if(key=="retention") db.prune()
+        if(key=="blockKnownThreats") NetworkMonitor.loadRules(context)
         if(key=="aiEnabled" && value=="false") { AiService.cancelDownload(); AiService.unload() }
         // A different model must never answer with the previous one still loaded.
         if(key=="aiModelId") { AiService.cancelDownload(); AiService.unload() }
@@ -365,6 +366,7 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
         if(uri==null) { promise.resolve(JSONObject().put("result","cancelled").toString()); return }
         run(promise) { ScamCheck.readImage(context,uri).toString() }
     }
+    override fun indicatorStatus(promise: Promise)=submit(fast,promise) { dev.tessiv.security.threat.Indicators.status(context).toString() }
     override fun checkMessage(text: String, promise: Promise)=submit(fast,promise) {
         require(text.length<=200_000)
         ScamCheck.rules(context).check(text).json().toString()

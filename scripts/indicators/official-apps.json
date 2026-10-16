@@ -1,0 +1,66 @@
+{
+  "note": "Signing certificates (SHA-256 of the DER certificate) read with apksigner from APKs whose origin was verified. Every key in an app's rotation history is listed. Add apps only from a verified source and record it.",
+  "apps": [
+    {
+      "name": "WhatsApp",
+      "labels": ["WhatsApp"],
+      "packages": ["com.whatsapp"],
+      "certificatesSha256": [
+        "fb920d381bee1b2093f27dc8f13d994da629dc91887d0529b35c9a2dc4f4a6c2",
+        "3987d043d10aefaf5a8710b3671418fe57e0e19b653c9df82558feb5ffce5d44"
+      ],
+      "source": "Official APK from https://www.whatsapp.com/android/ (version 2.26.41.71, signed for API 24-32 and, after key rotation, API 33+), 2026-10-16"
+    },
+    {
+      "name": "Telegram (website build)",
+      "labels": ["Telegram"],
+      "packages": ["org.telegram.messenger.web"],
+      "certificatesSha256": ["49c1522548ebacd46ce322b6fd47f6092bb745d0f88082145caf35e14dcc38e1"],
+      "source": "Official APK from https://telegram.org/android (version 13.0.2), 2026-10-16. The Google Play build uses another package and key, not listed yet."
+    },
+    {
+      "name": "Google Chrome",
+      "labels": ["Chrome", "Google Chrome"],
+      "packages": ["com.android.chrome"],
+      "certificatesSha256": ["f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83"],
+      "source": "Preinstalled Google build on an Android 10 test phone, 2026-10-16"
+    },
+    {
+      "name": "Gmail",
+      "labels": ["Gmail"],
+      "packages": ["com.google.android.gm"],
+      "certificatesSha256": [
+        "7ce83c1b71f3d572fed04c8d40c5cb10ff75e6d87d9df6fbd53f0468c2905053",
+        "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83"
+      ],
+      "source": "Preinstalled Google build on an Android 10 test phone, 2026-10-16"
+    },
+    {
+      "name": "YouTube",
+      "labels": ["YouTube"],
+      "packages": ["com.google.android.youtube"],
+      "certificatesSha256": [
+        "5aad2bee6db95d17e05a08d7d1e64c10a1511879154483916b6ae6c7fd9cb0c6",
+        "3d7a1223019aa39d9ea0e3436ab7c0896bfb4fb679f4de5fe7c23f326c8f994a"
+      ],
+      "source": "Preinstalled Google build on an Android 10 test phone, 2026-10-16"
+    },
+    {
+      "name": "Google",
+      "labels": ["Google"],
+      "packages": ["com.google.android.googlequicksearchbox"],
+      "certificatesSha256": [
+        "7ce83c1b71f3d572fed04c8d40c5cb10ff75e6d87d9df6fbd53f0468c2905053",
+        "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83"
+      ],
+      "source": "Preinstalled Google build on an Android 10 test phone, 2026-10-16"
+    },
+    {
+      "name": "Google Play Store",
+      "labels": ["Google Play Store", "Play Store"],
+      "packages": ["com.android.vending"],
+      "certificatesSha256": ["f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83"],
+      "source": "Preinstalled Google build on an Android 10 test phone, 2026-10-16"
+    }
+  ]
+}

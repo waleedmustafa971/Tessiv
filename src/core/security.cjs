@@ -158,6 +158,24 @@ function cachePlan(apps, keep) {
     mode: selected.length === 0 ? 'none' : selected.length === apps.length ? 'all' : 'guided',
   };
 }
+/** Spyware and impostor findings, grouped from strongest to weakest evidence; trusted apps are kept but marked. */
+const SPYWARE_GROUPS = [
+  { id: 'known', title: 'Known stalkerware', findings: ['stalkerware_certificate', 'stalkerware_package'] },
+  { id: 'fake', title: 'Fake or modified apps', findings: ['repackaged', 'impostor_name'] },
+  { id: 'hidden', title: 'Hidden apps with monitoring access', findings: ['hidden_monitoring'] },
+  { id: 'monitoring', title: 'Monitoring apps', findings: ['monitoring_app'] },
+  { id: 'review', title: 'Worth a look', findings: ['system_disguise', 'hidden_persistent', 'no_icon_access'] },
+];
+function spywareSummary(apps, trusted = []) {
+  const groups = SPYWARE_GROUPS.map(g => ({ ...g, apps: [] }));
+  for (const app of apps) {
+    const ids = new Set((app.findings || []).map(f => f.id));
+    const group = groups.find(g => g.findings.some(id => ids.has(id)));
+    if (group) group.apps.push({ app, trusted: trusted.includes(app.packageName), findings: (app.findings || []).filter(f => group.findings.includes(f.id)) });
+  }
+  const serious = groups.filter(g => g.id !== 'review' && g.id !== 'monitoring').reduce((n, g) => n + g.apps.filter(a => !a.trusted).length, 0);
+  return { groups: groups.filter(g => g.apps.length), serious };
+}
 function eventMatches(event, filter) {
   if (filter === 'all') return true;
   if (filter === 'critical') return event.severity === 'danger';
@@ -217,6 +235,8 @@ function aggregateTraffic(samples) {
   return { uploaded, downloaded };
 }
 module.exports = {
+  SPYWARE_GROUPS,
+  spywareSummary,
   parseKeep,
   serializeKeep,
   cachePlan,

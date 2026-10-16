@@ -44,5 +44,6 @@ export interface Spec extends TurboModule {
   stopBlocker(): Promise<string>;
   reviewImage(): Promise<string>;
   reviewSharedImage(): Promise<string>;
+  indicatorStatus(): Promise<string>;
 }
 export default TurboModuleRegistry.getEnforcing<Spec>('Security');

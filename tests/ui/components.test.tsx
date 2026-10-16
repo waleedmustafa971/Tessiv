@@ -476,3 +476,47 @@ describe('screenshot and QR review', () => {
     });
   });
 });
+
+describe('spyware check', () => {
+  const SpywareCheck = require('../../src/screens/SpywareCheck').default;
+  const render = async (apps: object[], trusted: string[] = []) => {
+    (NativeSecurity.snapshot as jest.Mock).mockImplementationOnce(async () =>
+      JSON.stringify({ apps, events: [], trusted, settings: { onboarded: 'true', lastScan: '1700000000000' } }),
+    );
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SecurityProvider>
+          <SpywareCheck />
+        </SecurityProvider>,
+      );
+    });
+    return tree!;
+  };
+  const app = (name: string, ids: string[]) => ({ name, packageName: `pkg.${name.toLowerCase()}`, version: '1', installer: null, firstInstall: 0, lastUpdate: 0, system: false, apkReadable: true, splitApks: 0, permissions: [], certificates: [], accessibilityDeclared: false, adminDeclared: false, findings: ids.map((id) => ({ id, severity: 'warning', explanation: `${id} explanation`, recommendation: '' })) });
+
+  test('known stalkerware is listed with safety advice and the verified source', async () => {
+    const tree = await render([app('Tracker', ['stalkerware_certificate']), app('Notes', [])]);
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain('1 app to check');
+    expect(json).toContain('Known stalkerware');
+    expect(json).toContain('stalkerware_certificate explanation');
+    expect(json).toContain('If you think someone is monitoring you');
+    expect(json).toContain('signature verified');
+    expect(json).toContain('CC BY 4.0');
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  test('a clean result never claims the phone is safe', async () => {
+    const tree = await render([app('Notes', [])]);
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain('No known spyware found');
+    expect(json).toContain('does not prove the phone is clean');
+    expect(json).not.toContain('If you think someone is monitoring you');
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+});

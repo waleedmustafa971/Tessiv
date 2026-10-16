@@ -4,6 +4,10 @@ Updated: 2026-10-08, Asia/Dubai. Read this first, then `AGENTS.md`, `ROADMAP.md`
 
 ## Current state (2026-10-16) - supersedes older sections below
 
+- 0.4.0 adds the spyware and fake-app check with a signed indicator pack. The pack-signing private key is `%USERPROFILE%\.tessiv\indicator-pack-signing.pem`; it is not in the repository and must be backed up. To rebuild the pack: `py scripts/build-indicators.py <AssoEchap commit>`, then `node scripts/sign-indicators.mjs`.
+- When only `.cjs` files changed, add `:app:createBundleStandaloneJsAndAssets --rerun` to the Gradle command, because the bundle task does not watch `.cjs`.
+- Every feature stays free in the app; pricing is decided later. "Advanced access" (Shizuku) is a free technical mode, not a paid tier. Follow the "Revised order" in `FRONTIER_ROADMAP.md`.
+
 - The app is version 0.3.0 and is live as the download on https://tessiv.vercel.app (see the newest `PROGRESS.md` entry). Release 0.3 "Everyday protection" is on `main`: the scam checker (share, text selection, paste), the per-app internet blocker, and screenshot and QR review. See the newest `PROGRESS.md` entry for what was verified on the Redmi 9 and what is still untested.
 - Build without `scripts/build-standalone.ps1` if you don't want to enable the website download: that script's last step rewrites `landing/dist/release.json`. Use the Gradle command inside it directly.
 - New pure engine files with JVM tests: `ScamRules`, `BlockerPlan`, `ImageLimits` and `OcrMerge`. `scripts/native-tests.ps1` runs them.

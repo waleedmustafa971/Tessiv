@@ -35,6 +35,7 @@ import AiAnalyst from './src/screens/AiAnalyst';
 import AskTessiv from './src/screens/AskTessiv';
 import ScamCheck from './src/screens/ScamCheck';
 import Blocker from './src/screens/Blocker';
+import SpywareCheck from './src/screens/SpywareCheck';
 import NativeSecurity from './specs/NativeSecurity';
 const Tabs = createBottomTabNavigator();
 const Stack = createNativeStackNavigator<Routes>();
@@ -212,6 +213,11 @@ function Application() {
             name="AskTessiv"
             component={AskTessiv}
             options={{ title: 'Ask Tessiv' }}
+          />
+          <Stack.Screen
+            name="SpywareCheck"
+            component={SpywareCheck}
+            options={{ title: 'Spyware check' }}
           />
           <Stack.Screen
             name="Blocker"

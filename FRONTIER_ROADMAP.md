@@ -111,6 +111,41 @@ Effort: S = small increment, M = substantial feature, L = new subsystem plus ext
 
 ---
 
+## Revised order after the external security review (2026-10-16)
+
+An outside security reviewer read the Tessiv Security Brief. With the user's agreement, the order below replaces the release plan above where they differ.
+
+**Product decision:** every feature ships in the app for everyone. Paid tiers and pricing will be decided later. "Advanced access" below is a technical mode, not a paid tier.
+
+1. **0.4: Spyware and fake-app check, with the first signed indicator pack.** *Status 2026-10-16: implemented and tested on an Android 10 phone; see `PROGRESS.md`. Still open: official signatures for banking and other Play apps.*
+   - The pack bundles AssoEchap stalkerware indicators (CC BY 4.0): package names, signing certificates, server domains and APK hashes. The pack is signed with its own key, separate from the app key, and is verified before use.
+   - New heuristics:
+     - an app with no launcher icon that holds monitoring access;
+     - an app that starts at boot and runs a background service with no icon;
+     - a name that sounds like a system component but isn't signed as one.
+   - Official-app signatures, including rotated keys, flag a modified copy of a known app ("potentially repackaged") or an app using another app's name.
+   - The DNS monitor flags and refuses lookups of known stalkerware servers.
+   - ENCLAY Intelligence (CC BY 4.0) is a candidate second source. It aggregates other feeds, so check each upstream license before adding it.
+2. **Release readiness, in parallel:** production signing, Play policy declarations, Play listing.
+3. **Before-install APK review**, reusing the pack and official-app signatures.
+4. **Advanced access (Shizuku, optional, free):**
+   - one-tap revoke, freezing apps, background limits;
+   - camera, microphone and location history from app-ops records, read through Android's history APIs. Shizuku runs as the shell user and cannot read `/data/system` files directly; check this on a device first.
+   - Typed calls only, never shell commands built from strings, and a permission check before every action.
+5. **Full firewall:**
+   - our own forwarding engine (NetGuard and TrackerControl are GPLv3, so we reimplement rather than reuse their code);
+   - site names read from the TLS handshake, with no decryption;
+   - UDP 443 (QUIC) blocked so traffic falls back to TCP, and known DoH/DoT endpoints listed;
+   - a persistent notification when the VPN is lost;
+   - lockdown mode that blocks all traffic except apps allowed in it (a VPN on/off switch is not enough);
+   - the complete lifecycle test matrix before calling it a firewall.
+6. **Live scam alerts (opt-in notification listener):** a quiet mode and false-positive feedback, documented truncation of notification previews, and a Play declaration.
+
+**Review claims that were corrected:**
+- Android "intrusion logging" belongs to Android 16 Advanced Protection and is not readable by other apps.
+- Other apps' live camera and microphone state is not available to normal apps.
+- The "65% of malware request a permission twice" statistic is unverified.
+
 ## 0.4: Deeper insight
 
 ### Before-install APK review (M)

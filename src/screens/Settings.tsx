@@ -295,6 +295,7 @@ export function Licenses() {
         ['ZXing (QR codes)', 'Apache 2.0 · ZXing authors'],
         ['Tesseract OCR / Tesseract4Android', 'Apache 2.0 · Tesseract contributors, Adaptech; with Leptonica, libjpeg-turbo and libpng'],
         ['Public Suffix List', 'MPL 2.0 · Mozilla Foundation and contributors'],
+        ['Echap stalkerware indicators', 'CC BY 4.0 · Echap and contributors · converted for Tessiv'],
       ].map(([title, detail]) => (
         <View key={title} style={{ paddingVertical: 10 }}>
           <Label weight="500">{title}</Label>

@@ -102,6 +102,21 @@ jest.mock('../../specs/NativeSecurity', () => ({
     stopAutoClean: jest.fn(async () => {}),
     appCache: jest.fn(async () => JSON.stringify({ packageName: 'fixture.app', cache: 0 })),
     takeSharedText: jest.fn(async () => ''),
+    indicatorStatus: jest.fn(async () =>
+      JSON.stringify({
+        verified: true,
+        version: 20261016,
+        created: '2026-10-16',
+        sources: [{ id: 'assoechap', name: 'Echap stalkerware indicators', url: 'https://github.com/AssoEchap/stalkerware-indicators', license: 'CC BY 4.0' }],
+        stalkerware: 148,
+        watchware: 27,
+        packages: 646,
+        certificates: 1001,
+        domains: 1300,
+        samples: 2900,
+        officialApps: 7,
+      }),
+    ),
     reviewImage: jest.fn(async () =>
       JSON.stringify({ result: 'read', width: 1080, height: 2400, codes: [{ text: 'https://bit.ly/pay-fine', format: 'QR_CODE' }], text: 'Pay your fine now', ocrMillis: 900, ocrError: null }),
     ),
