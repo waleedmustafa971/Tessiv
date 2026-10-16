@@ -13,13 +13,15 @@ if (-not $signer) { throw 'Android apksigner is required to verify the download.
 $aapt = Join-Path $signer.Directory.FullName 'aapt2.exe'
 if (-not (Test-Path -LiteralPath $aapt)) { throw 'aapt2 is required to verify application identity and build flags.' }
 $badging = (& $aapt dump badging $Apk) -join "`n"
-if ($LASTEXITCODE -ne 0 -or $badging -notmatch "package: name='dev.tessiv.security' versionCode='1' versionName='0.1.0'" -or $badging -match 'application-debuggable') { throw 'Expected a non-debuggable Tessiv 0.1.0 APK. Check the standalone build configuration.' }
+# The version comes from the APK itself, so the page, file name and manifest always match what users install.
+$version = [regex]::Match($badging, "package: name='dev.tessiv.security' versionCode='\d+' versionName='(\d+\.\d+\.\d+)'").Groups[1].Value
+if ($LASTEXITCODE -ne 0 -or -not $version -or $badging -match 'application-debuggable') { throw 'Expected a non-debuggable Tessiv APK with a release version. Check the standalone build configuration.' }
 & $signer.FullName verify --verbose $Apk
 if ($LASTEXITCODE -ne 0) { throw 'APK signing verification failed.' }
 $directory = Join-Path $OutDir 'downloads'
 New-Item -ItemType Directory -Force $directory | Out-Null
-$filename = 'tessiv-0.1.0-pilot-arm64.apk'
+$filename = "tessiv-$version-pilot-arm64.apk"
 Copy-Item -LiteralPath $Apk -Destination (Join-Path $directory $filename)
-$release = @{version='0.1.0'; verified=$true; file="downloads/$filename"; sha256=(Get-FileHash -LiteralPath $Apk -Algorithm SHA256).Hash.ToLowerInvariant(); bytes=(Get-Item -LiteralPath $Apk).Length}
+$release = @{version=$version; verified=$true; file="downloads/$filename"; sha256=(Get-FileHash -LiteralPath $Apk -Algorithm SHA256).Hash.ToLowerInvariant(); bytes=(Get-Item -LiteralPath $Apk).Length}
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'release.json'), ($release | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
 Write-Output 'Bundled APK and signature verified. Download enabled. Physical-device standalone testing must still be recorded separately.'

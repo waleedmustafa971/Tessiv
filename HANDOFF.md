@@ -4,7 +4,7 @@ Updated: 2026-10-08, Asia/Dubai. Read this first, then `AGENTS.md`, `ROADMAP.md`
 
 ## Current state (2026-10-16) - supersedes older sections below
 
-- Release 0.3 "Everyday protection" is on `main`: the scam checker (share, text selection, paste), the per-app internet blocker, and screenshot and QR review. See the newest `PROGRESS.md` entry for what was verified on the Redmi 9 and what is still untested.
+- The app is version 0.3.0 and is live as the download on https://tessiv.vercel.app (see the newest `PROGRESS.md` entry). Release 0.3 "Everyday protection" is on `main`: the scam checker (share, text selection, paste), the per-app internet blocker, and screenshot and QR review. See the newest `PROGRESS.md` entry for what was verified on the Redmi 9 and what is still untested.
 - Build without `scripts/build-standalone.ps1` if you don't want to enable the website download: that script's last step rewrites `landing/dist/release.json`. Use the Gradle command inside it directly.
 - New pure engine files with JVM tests: `ScamRules`, `BlockerPlan`, `ImageLimits` and `OcrMerge`. `scripts/native-tests.ps1` runs them.
 - Bundled data: `public_suffix_list.dat` (MPL 2.0) and `tessdata/{eng,ara}.traineddata` (Apache 2.0). Refresh the suffix list from publicsuffix.org now and then.

@@ -327,12 +327,14 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
         run(promise) {
             if(requestCode==801) storage.inspect(uri).toString()
             else {
-                val diagnostic=caps().put("version","0.1.0").put("build",1).put("vpnState",if(NetworkMonitor.running) "dns_monitor_running" else if(BlockerVpnService.running) "blocker_running" else "stopped").put("databaseVersion",1).put("containsPersonalLogs",false)
+                val diagnostic=caps().put("version",appVersion().first).put("build",appVersion().second).put("vpnState",if(NetworkMonitor.running) "dns_monitor_running" else if(BlockerVpnService.running) "blocker_running" else "stopped").put("databaseVersion",1).put("containsPersonalLogs",false)
                 context.contentResolver.openOutputStream(uri,"wt")?.use { it.write(diagnostic.toString(2).toByteArray(Charsets.UTF_8)) } ?: throw IllegalStateException("Export failed")
                 null
             }
         }
     }
+    @Suppress("DEPRECATION")
+    private fun appVersion(): Pair<String,Long> = context.packageManager.getPackageInfo(context.packageName,0).let { (it.versionName ?: "unknown") to (if(Build.VERSION.SDK_INT>=28) it.longVersionCode else it.versionCode.toLong()) }
     override fun onNewIntent(intent: Intent) {
         val text=ScamCheck.sharedText(intent) ?: return
         synchronized(this) { shared=text; sharedImage=ScamCheck.sharedImage(intent) }

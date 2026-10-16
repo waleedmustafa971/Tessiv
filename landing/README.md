@@ -4,7 +4,7 @@ Static, dependency-free marketing website. Warm off-white, restrained green, edi
 
 ## Feature coverage and film slot
 
-The editorial feature list covers app and device audits, all 12 special access types, background watch, DNS monitoring, network insight, cache cleaning, live status, optional on-device AI, and local history/file review. Privacy, FAQ and release limits distinguish implemented capabilities from the missing connection firewall, standalone signed release and unavailable Play Protect status. The APK download remains disabled.
+The editorial feature list (version 0.3.0) covers the scam checker, internet blocker, screenshot and QR check, app and device audits, all 12 special access types, background watch, DNS monitoring, network insight, cache cleaning, live status, optional on-device AI, and local history/file review. Privacy, FAQ and release limits distinguish implemented capabilities from the missing connection firewall, standalone signed release and unavailable Play Protect status. The repository copy keeps the APK download disabled; `build-site.ps1` enables it in the deploy folder.
 
 Live site: https://tessiv.vercel.app (build with `landing/build-site.ps1`, then `vercel deploy --prod --yes` from `landing/.site`).
 

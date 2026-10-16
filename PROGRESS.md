@@ -421,3 +421,19 @@ All three 0.3 features from `FRONTIER_ROADMAP.md` are implemented. They were tes
 - Release signing is still missing, and Arabic UI copy is still pending (0.2).
 - Third-party notices were added for ZXing, Tesseract and its native libraries, tessdata, the Public Suffix List and LiteRT-LM.
 - Final installed build: `app-standalone.apk`, 94,119,334 bytes, SHA-256 `3a33103010b7bf7325d7f907e540e3fa49b16458ead309af0a1b54af2e9151c4` (debug-signed, arm64). It is installed on the Redmi 9, where the DNS monitor and blocker were left off.
+
+## Website updated for 0.3.0 - 2026-10-16
+
+- **App version:** now 0.3.0 (versionCode 3). It installs over the 0.1.0 pilot and keeps user data. The diagnostics export reads the real version instead of a hard-coded value.
+- **Download script:** `landing/prepare-download.ps1` reads the version from the APK, so the file name, `release.json` and the page always match what users install. `check.mjs --site` also fails if the page names a different version from the APK it offers.
+- **Page changes:**
+  - a "What's new in 0.3.0" section;
+  - three new feature entries (scam checker, internet blocker, screenshot and QR check), each with honest limits;
+  - updated pilot bar, guide, release text, roadmap and FAQ, including a new question on whether the scam checker reads messages or opens links;
+  - the DNS-monitor note about one VPN at a time.
+- **Live at https://tessiv.vercel.app** (deployment `dpl_7sn1334QdaM5RUfqE16e7Bg45JBG`):
+  - `release.json` reports 0.3.0, verified;
+  - `downloads/tessiv-0.3.0-pilot-arm64.apk` (94,119,334 bytes) is served as an attachment, and a full download matched SHA-256 `ca3108785f240df1c26b1c4bb1f95f905e743706602d174b1f1b7b1dcc0aa13d`;
+  - `.env.local`, `.vercel/project.json` and the old 0.1.0 APK URL return 404.
+  - At 390 px the new section fits. Headless Chrome needs an iframe to render that width, because its minimum window is 512 px.
+- **On the phone:** the same 0.3.0 APK was installed on the Android 10 test phone and launched standalone with no ADB reverse mapping.
