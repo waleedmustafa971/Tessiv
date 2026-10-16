@@ -85,3 +85,34 @@ test('spyware summary groups findings by strength of evidence and keeps trusted 
  assert.equal(spywareSummary(apps,['b.fake']).serious,2);
  assert.equal(spywareSummary([]).groups.length,0);
 });
+
+test('zero-click checklist reports facts, marks what only the user can check, and never claims full protection',()=>{
+ const {zeroClickChecklist}=require('../src/core/security.cjs');
+ const integrity={checks:[{id:'security_patch',status:'review',value:'2024-03'},{id:'screen_lock',status:'ok',value:'Secure lock set'}]};
+ const day=86400000;
+ const r=zeroClickChecklist({integrity,hardening:{api:29,uptime:10*day,advancedProtection:'unsupported'},apps:[],settings:{lastScan:'1'},network:{running:false}});
+ const by=Object.fromEntries(r.items.map(i=>[i.id,i]));
+ assert.equal(by.updates.status,'todo');assert.match(by.updates.detail,/2024-03/);
+ assert.equal(by.restart.status,'todo');assert.match(by.restart.detail,/10 days/);
+ assert.equal(by.advanced.status,'unavailable');assert.equal(by['2g'].status,'unavailable');
+ assert.equal(by.servers.status,'todo');assert.equal(by.lock.status,'done');assert.equal(by.messaging.status,'self');
+ assert.equal(r.counted,r.items.length-2);
+ const good=zeroClickChecklist({integrity:{checks:[{id:'security_patch',status:'ok',value:'2026-09'},{id:'screen_lock',status:'ok'}]},hardening:{api:36,uptime:2*day,advancedProtection:'on'},apps:[],settings:{lastScan:'1',zcTwoG:'true',zcMessaging:'true'},network:{running:true}});
+ assert.equal(good.done,good.items.length);
+ for(const i of good.items) assert.doesNotMatch(i.detail,/fully protected|100%|guarantee/i);
+ assert.equal(zeroClickChecklist({}).items.find(i=>i.id==='updates').action.route,'DeviceCheck');
+});
+
+test('dashboard areas use plain words, count only what needs a look, and never claim safety',()=>{
+ const {dashboardAreas}=require('../src/core/security.cjs');
+ const fresh=dashboardAreas({});
+ assert.equal(fresh.headline,"Let's check your phone");assert.equal(fresh.attention,0);
+ const app=(ids,sev='warning',priority='high')=>({packageName:Math.random().toString(),findings:ids.map(id=>({id,severity:sev,priority}))});
+ const d=dashboardAreas({apps:[app(['stalkerware_certificate'],'danger'),app(['x'],'warning','moderate')],settings:{lastScan:'1'},integrity:{checks:[{status:'ok'},{status:'review'}]},network:{running:true},zeroClick:{items:[{status:'todo'},{status:'done'}]}});
+ const by=Object.fromEntries(d.areas.map(a=>[a.id,a]));
+ assert.equal(by.apps.state,'danger');assert.equal(by.spyware.state,'danger');assert.equal(by.phone.state,'warning');
+ assert.equal(by.zeroclick.words,'1 step to do');assert.equal(by.internet.state,'good');
+ assert.equal(d.headline,'4 things to check');
+ const clear=dashboardAreas({apps:[app([])],settings:{lastScan:'1'},integrity:{checks:[{status:'ok'}]},network:{running:true},zeroClick:{items:[{status:'done'}]}});
+ assert.equal(clear.headline,'All clear for now');assert.match(clear.detail,/not a guarantee/);
+});

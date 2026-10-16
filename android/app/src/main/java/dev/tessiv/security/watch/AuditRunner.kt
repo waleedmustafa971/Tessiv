@@ -34,11 +34,11 @@ object AuditRunner {
             // Device checks also run in the background so new USB debugging, user certificates or an unlocked bootloader are noticed.
             val integrity = try { DeviceIntegrity(context).check().optInt("changes") } catch (_: Exception) { 0 }
             if (changes.isNotEmpty() || integrity > 0)
-                db.event("system", "neutral", "Background check completed", "${changes.size} application and access changes, $integrity device changes observed. Timing depends on Android's background scheduling.")
+                db.event("system", "neutral", "Background check completed", "${changes.size} app and access changes, $integrity phone setting changes. Android decides exactly when these checks run.")
             Notifier.observedChanges(context, changes, integrity)
         } else {
-            db.event("applications", if (review > 0) "warning" else "neutral", "Application scan completed",
-                "${apps.length()} accessible applications analyzed; $review require review; ${scan.getInt("unreadablePackages")} unreadable. No malware verdict implied.")
+            db.event("applications", if (review > 0) "warning" else "neutral", "Apps checked",
+                "${apps.length()} apps checked; $review need a look; ${scan.getInt("unreadablePackages")} could not be read. Needing a look is not proof of harm.")
             if (review > 0) Notifier.review(context, review)
         }
         Result(changes, review, apps.length(), scan.getInt("unreadablePackages"))

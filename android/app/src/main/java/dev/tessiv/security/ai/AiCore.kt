@@ -186,11 +186,12 @@ object FindingFacts {
 /** Condenses many timeline events into counts and a few notable lines, so raw history is never sent wholesale. */
 object EventDigest {
     private val changeKinds = listOf(
-        "appsFirstSeen" to listOf("Application first observed"), "appsUpdated" to listOf("Application update observed"),
-        "appsRemoved" to listOf("Application removal observed"), "permissionChanges" to listOf("Permission state changed"),
-        "specialAccessChanges" to listOf("Special access changed", "Accessibility service state changed", "Device administrator state changed"),
-        "signingChanges" to listOf("Signing metadata changed"), "deviceSettingChanges" to listOf("Device check changed"),
-        "dnsRuleChanges" to listOf("DNS rule added", "DNS rule removed"), "cacheCleans" to listOf("App cache cleared", "Automatic cache clean"),
+        // Old and new titles, so history recorded before the wording change still counts.
+        "appsFirstSeen" to listOf("Application first observed", "New app noticed"), "appsUpdated" to listOf("Application update observed", "App updated"),
+        "appsRemoved" to listOf("Application removal observed", "App removed"), "permissionChanges" to listOf("Permission state changed", "Permission changed"),
+        "specialAccessChanges" to listOf("Special access changed", "Accessibility service state changed", "Device administrator state changed", "Powerful access changed", "Screen control (accessibility) changed", "Phone management (device admin) changed"),
+        "signingChanges" to listOf("Signing metadata changed", "Developer signature changed"), "deviceSettingChanges" to listOf("Device check changed", "Phone setting changed"),
+        "dnsRuleChanges" to listOf("DNS rule added", "DNS rule removed", "Website blocked", "Website unblocked", "App blocked from websites", "App unblocked from websites"), "cacheCleans" to listOf("App cache cleared", "Automatic cache clean"),
     )
 
     /** Deterministic counts the model must not have to infer from wording. */
@@ -204,7 +205,7 @@ object EventDigest {
         val inWindow = (0 until events.length()).map { events.getJSONObject(it) }.filter { it.optLong("time") >= since }
         val byTitle = inWindow.groupingBy { it.optString("title") }.eachCount()
         val notable = inWindow.sortedWith(compareByDescending<JSONObject> { if (it.optString("severity") == "warning" || it.optString("severity") == "danger") 1 else 0 }.thenByDescending { it.optLong("time") })
-            .filter { it.optString("title") !in setOf("Application scan completed", "Background check completed") }
+            .filter { it.optString("title") !in setOf("Application scan completed", "Apps checked", "Background check completed") }
             .take(maxNotable)
         return JSONObject().put("events", inWindow.size).put("warnings", inWindow.count { it.optString("severity") in setOf("warning", "danger") })
             .put("changes", changeCounts(inWindow))

@@ -42,23 +42,23 @@ object Notifier {
 
     fun review(context: Context, count: Int) {
         val nm = allowed(context, "notifyApplications") ?: return
-        post(context, nm, "application_review", "Application review", 101, "Application review available", "$count applications have explainable review signals.")
+        post(context, nm, "application_review", "Application review", 101, "Apps to look at", "$count apps have something worth a look.")
     }
 
     /** Routine updates alone stay silent; installs, removals, access and device changes are worth a look. */
     fun observedChanges(context: Context, changes: List<ObservedChange>, deviceChanges: Int) {
-        val notable = changes.filter { it.title != "Application update observed" }
+        val notable = changes.filter { it.title != "App updated" }
         if (notable.isEmpty() && deviceChanges == 0) return
         val nm = allowed(context, "notifyChanges") ?: return
-        val installs = notable.count { it.title == "Application first observed" }
-        val removals = notable.count { it.title == "Application removal observed" }
+        val installs = notable.count { it.title == "New app noticed" }
+        val removals = notable.count { it.title == "App removed" }
         val access = notable.size - installs - removals
         val parts = listOfNotNull(
             installs.takeIf { it > 0 }?.let { "$it new app${if (it == 1) "" else "s"}" },
             removals.takeIf { it > 0 }?.let { "$it removed" },
-            access.takeIf { it > 0 }?.let { "$it permission or access change${if (it == 1) "" else "s"}" },
-            deviceChanges.takeIf { it > 0 }?.let { "$it device setting change${if (it == 1) "" else "s"}" },
+            access.takeIf { it > 0 }?.let { "$it permission change${if (it == 1) "" else "s"}" },
+            deviceChanges.takeIf { it > 0 }?.let { "$it phone setting change${if (it == 1) "" else "s"}" },
         )
-        post(context, nm, "observed_changes", "Observed changes", 102, "Changes observed on your device", parts.joinToString(", ") + ". Open Activity to review.")
+        post(context, nm, "observed_changes", "Observed changes", 102, "Changes on your phone", parts.joinToString(", ") + ". Open Tessiv History to see them.")
     }
 }

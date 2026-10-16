@@ -102,6 +102,7 @@ jest.mock('../../specs/NativeSecurity', () => ({
     stopAutoClean: jest.fn(async () => {}),
     appCache: jest.fn(async () => JSON.stringify({ packageName: 'fixture.app', cache: 0 })),
     takeSharedText: jest.fn(async () => ''),
+    hardeningStatus: jest.fn(async () => JSON.stringify({ api: 29, uptime: 10 * 86400000, advancedProtection: 'unsupported' })),
     indicatorStatus: jest.fn(async () =>
       JSON.stringify({
         verified: true,

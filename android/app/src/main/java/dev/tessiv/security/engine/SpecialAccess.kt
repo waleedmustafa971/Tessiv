@@ -15,9 +15,9 @@ object SpecialAccess {
         Op("all_files", "android.permission.MANAGE_EXTERNAL_STORAGE", "android:manage_external_storage", 30),
     )
     val labels = mapOf(
-        "overlay" to "Display over other apps", "install_apps" to "Install unknown apps", "usage_access" to "Usage access",
-        "write_settings" to "Modify system settings", "all_files" to "All files access", "notification_listener" to "Notification access",
-        "background_location" to "Background location", "battery_unrestricted" to "Unrestricted battery use",
+        "overlay" to "Draw over other apps", "install_apps" to "Install other apps", "usage_access" to "See which apps you use",
+        "write_settings" to "Change phone settings", "all_files" to "All your files", "notification_listener" to "Read notifications",
+        "background_location" to "Location in the background", "battery_unrestricted" to "Run freely in the background",
     )
     /** Becoming allowed for these is worth a warning-level timeline entry. */
     val sensitive = setOf("overlay", "install_apps", "notification_listener", "all_files", "usage_access", "background_location")

@@ -88,7 +88,7 @@ class BlockerVpnService : VpnService() {
     }
 
     override fun onRevoke() {
-        shutdown("Android disconnected the internet blocker, usually because another VPN started or it was turned off in Settings. Blocked apps can use the internet again.", "warning", expected = false)
+        shutdown("Android stopped the internet blocker, usually because another VPN app started or it was turned off in Settings. Blocked apps can use the internet again.", "warning", expected = false)
         stopSelf()
     }
 
@@ -107,12 +107,12 @@ class BlockerVpnService : VpnService() {
             .addAddress(ADDRESS_V4, 32).addRoute("0.0.0.0", 0)
             .setConfigureIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
         // IPv6 too, or blocked apps would still reach IPv6 destinations over the normal network.
-        try { builder.addAddress(ADDRESS_V6, 128).addRoute("::", 0) } catch (_: Exception) { return fail("Android did not accept the IPv6 route, so blocking could be incomplete. The blocker did not start.") }
+        try { builder.addAddress(ADDRESS_V6, 128).addRoute("::", 0) } catch (_: Exception) { return fail("Android would not block every kind of connection, so the blocker did not start rather than block only some.") }
         val added = plan.packages.filter { pkg -> try { builder.addAllowedApplication(pkg); true } catch (_: PackageManager.NameNotFoundException) { false } }
         // Without at least one allowed app the VPN would capture every app on the phone.
         if (added.isEmpty()) return fail("None of the chosen apps could be blocked. Choose apps again.")
         if (Build.VERSION.SDK_INT >= 29) builder.setMetered(false)
-        val fd = try { builder.establish() } catch (_: Exception) { null } ?: return fail("Android did not allow the VPN. Start the blocker from Tessiv to grant VPN permission.")
+        val fd = try { builder.establish() } catch (_: Exception) { null } ?: return fail("Android did not allow it. Start the blocker from Tessiv and allow the connection request.")
         val previous = tun
         tun = fd; active = true
         blocked = added; skipped = plan.skipped + (plan.packages - added.toSet())

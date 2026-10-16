@@ -45,5 +45,6 @@ export interface Spec extends TurboModule {
   reviewImage(): Promise<string>;
   reviewSharedImage(): Promise<string>;
   indicatorStatus(): Promise<string>;
+  hardeningStatus(): Promise<string>;
 }
 export default TurboModuleRegistry.getEnforcing<Spec>('Security');

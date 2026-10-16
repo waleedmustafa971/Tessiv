@@ -57,15 +57,15 @@ const ACCESS_TYPES = [
   { id: 'CAMERA', label: 'Camera', kind: 'permission', permission: 'android.permission.CAMERA', settings: 'permissions', detail: 'Can take photos and record video while permitted.' },
   { id: 'RECORD_AUDIO', label: 'Microphone', kind: 'permission', permission: 'android.permission.RECORD_AUDIO', settings: 'permissions', detail: 'Can record audio while permitted.' },
   { id: 'background_location', label: 'Background location', kind: 'special', settings: 'location', detail: 'Can read your location while you are not using the app.' },
-  { id: 'accessibility', label: 'Accessibility', kind: 'role', settings: 'accessibility', detail: 'Can read screen content and act on your behalf.' },
-  { id: 'notification_listener', label: 'Notification access', kind: 'special', settings: 'notification_listener', detail: 'Can read every notification, including message text and one-time codes.' },
-  { id: 'overlay', label: 'Display over apps', kind: 'special', settings: 'overlay', detail: 'Can draw on top of other apps.' },
-  { id: 'install_apps', label: 'Install unknown apps', kind: 'special', settings: 'install_apps', detail: 'Can ask Android to install other apps.' },
-  { id: 'usage_access', label: 'Usage access', kind: 'special', settings: 'usage', detail: 'Can see which apps you use and for how long.' },
-  { id: 'all_files', label: 'All files access', kind: 'special', settings: 'all_files', detail: 'Can read and change all shared storage.' },
-  { id: 'write_settings', label: 'Modify system settings', kind: 'special', settings: 'write_settings', detail: 'Can change system settings such as brightness and ringtones.' },
-  { id: 'admin', label: 'Device admin', kind: 'role', settings: 'security', detail: 'Can enforce lock-screen and wipe policies.' },
-  { id: 'battery_unrestricted', label: 'Unrestricted battery', kind: 'special', settings: 'battery', detail: 'Exempt from battery optimization, so it can do more in the background.' },
+  { id: 'accessibility', label: 'Control the screen', kind: 'role', settings: 'accessibility', detail: 'Can read what is on your screen and tap for you (Android calls this accessibility).' },
+  { id: 'notification_listener', label: 'Read notifications', kind: 'special', settings: 'notification_listener', detail: 'Can read every notification, including messages and one-time codes.' },
+  { id: 'overlay', label: 'Draw over other apps', kind: 'special', settings: 'overlay', detail: 'Can show things on top of other apps, such as bubbles or pop-ups.' },
+  { id: 'install_apps', label: 'Install other apps', kind: 'special', settings: 'install_apps', detail: 'Can install apps that do not come from an app store.' },
+  { id: 'usage_access', label: 'See which apps you use', kind: 'special', settings: 'usage', detail: 'Can see which apps you use and for how long.' },
+  { id: 'all_files', label: 'All your files', kind: 'special', settings: 'all_files', detail: 'Can read and change all your photos, downloads and documents.' },
+  { id: 'write_settings', label: 'Change phone settings', kind: 'special', settings: 'write_settings', detail: 'Can change settings such as brightness and ringtones.' },
+  { id: 'admin', label: 'Manage the phone', kind: 'role', settings: 'security', detail: 'Can lock the phone, change its password rules or erase it (Android calls this device admin).' },
+  { id: 'battery_unrestricted', label: 'Run freely in the background', kind: 'special', settings: 'battery', detail: 'Android does not limit it to save battery, so it can keep working in the background.' },
 ];
 /** allowed | denied | unavailable for apps that request the access; null when the app doesn't request it. */
 function accessState(app, id) {
@@ -176,6 +176,128 @@ function spywareSummary(apps, trusted = []) {
   const serious = groups.filter(g => g.id !== 'review' && g.id !== 'monitoring').reduce((n, g) => n + g.apps.filter(a => !a.trusted).length, 0);
   return { groups: groups.filter(g => g.apps.length), serious };
 }
+/**
+ * Zero-click checklist. Each step is "done", "todo", "self" (only you can check it) or "unavailable" on this phone.
+ * The list reduces exposure; it never claims the phone is protected against every attack.
+ */
+function zeroClickChecklist({ integrity, hardening, apps = /** @type {any[]} */ ([]), settings = /** @type {Record<string, string>} */ ({}), network, trusted = /** @type {string[]} */ ([]) }) {
+  const check = id => ((integrity && integrity.checks) || []).find(c => c.id === id);
+  const items = [];
+  const add = (id, title, status, detail, action) => items.push({ id, title, status, detail, action: action || null });
+  const patch = check('security_patch');
+  add('updates', 'Install security updates',
+    !integrity ? 'todo' : !patch || patch.status === 'unavailable' ? 'unavailable' : patch.status === 'ok' ? 'done' : 'todo',
+    !integrity ? 'Run a phone check so Tessiv can see when your phone last got a security update.'
+      : patch && patch.status !== 'unavailable' ? `Last security update: ${patch.value}. Updates fix the flaws that zero-click attacks use, so install them as soon as they arrive.${Date.parse(patch.value) < Date.now() - 365 * 86400000 ? ' This is over a year old: the maker may have stopped updating this phone, which makes a newer phone the strongest protection.' : ''}`
+        : 'Android did not say when the last security update was installed.',
+    !integrity ? { label: 'Check my phone', route: 'DeviceCheck' } : { label: 'Look for updates', settings: 'update' });
+  const days = hardening && Number.isFinite(hardening.uptime) ? Math.floor(hardening.uptime / 86400000) : null;
+  add('restart', 'Restart your phone every week',
+    days === null ? 'unavailable' : days < 7 ? 'done' : 'todo',
+    days === null ? 'Tessiv could not read when the phone last restarted.'
+      : `${days === 0 ? 'Restarted today' : `On for ${days} day${days === 1 ? '' : 's'} since the last restart`}. A restart wipes most zero-click spyware from the phone, so attackers have to break in again.`,
+    null);
+  const ap = hardening && hardening.advancedProtection;
+  add('advanced', 'Turn on Advanced Protection',
+    ap === 'on' ? 'done' : ap === 'off' ? 'todo' : ap === 'unsupported' || !ap ? 'unavailable' : 'self',
+    ap === 'on' ? "Android's strongest security mode is on."
+      : ap === 'off' ? "Android's strongest security mode blocks risky features attackers use. Find it in Settings, under Security."
+        : ap === 'unsupported' || !ap ? 'Needs Android 16 or newer. On older phones, the other steps here matter even more.'
+          : 'Android did not let Tessiv read this. Check Settings, under Security, for Advanced Protection.',
+    ap === 'off' || ap === 'unavailable' ? { label: 'Open security settings', settings: 'security' } : null);
+  const watching = Boolean(network && network.running);
+  const blocking = settings.blockKnownThreats !== 'false';
+  add('servers', 'Block known spyware servers',
+    watching && blocking ? 'done' : 'todo',
+    watching && blocking ? 'Website watch is on and blocks servers used by known spyware, including advanced spyware.'
+      : !blocking ? 'Blocking known spyware servers is switched off in Network rules.'
+        : 'Turn on Website watch in Network. It blocks servers that known spyware reports to, even if spyware got in.',
+    { label: 'Open Network', tab: 'Network' });
+  const scanned = Boolean(settings.lastScan);
+  const serious = spywareSummary(apps, trusted).serious;
+  add('spyware', 'No known spyware on this phone',
+    !scanned ? 'todo' : serious ? 'todo' : 'done',
+    !scanned ? 'Check your apps for known spyware and fake apps.'
+      : serious ? `${serious} app${serious === 1 ? ' needs' : 's need'} your attention.`
+        : 'No installed app matches known spyware. New spyware can still be missed.',
+    { label: 'Open spyware check', route: 'SpywareCheck' });
+  const installers = apps.filter(a => !a.system && accessState(a, 'install_apps') === 'allowed').length;
+  add('installs', 'Limit apps that can install other apps',
+    !scanned ? 'todo' : installers ? 'todo' : 'done',
+    !scanned ? 'Check your apps first.' : installers
+      ? `${installers} app${installers === 1 ? ' is' : 's are'} allowed to install other apps. Allow only the ones you need, such as an app store.`
+      : 'No downloaded app is allowed to install other apps.',
+    { label: 'Review', settings: 'install_apps' });
+  const lock = check('screen_lock');
+  add('lock', 'Use a screen lock',
+    !lock || lock.status === 'unavailable' ? 'unavailable' : lock.status === 'ok' ? 'done' : 'todo',
+    lock && lock.status === 'ok' ? 'Your phone is locked with a PIN, pattern or password.' : 'A PIN, pattern or password keeps someone with your phone from installing spyware.',
+    lock && lock.status === 'ok' ? null : { label: 'Set a screen lock', settings: 'lock' });
+  const api = hardening && hardening.api;
+  add('2g', 'Turn off 2G',
+    api && api < 31 ? 'unavailable' : settings.zcTwoG === 'true' ? 'done' : 'self',
+    api && api < 31 ? 'This switch needs Android 12 or newer.'
+      : 'Fake phone masts use old 2G connections to attack phones. In mobile network settings, switch off "Allow 2G".',
+    api && api < 31 ? null : { label: 'Open mobile network settings', settings: 'mobile_network', confirm: 'zcTwoG' });
+  add('messaging', 'Stop automatic downloads in chat apps',
+    settings.zcMessaging === 'true' ? 'done' : 'self',
+    'Zero-click attacks often arrive as a file or picture that downloads by itself. In WhatsApp, Telegram and similar apps, turn off automatic media download.',
+    { label: 'I have done this', confirm: 'zcMessaging' });
+  const done = items.filter(i => i.status === 'done').length;
+  const counted = items.filter(i => i.status !== 'unavailable').length;
+  return { items, done, counted };
+}
+/** Plain names for how much attention an app's findings need. */
+const PRIORITY_WORDS = {
+  critical: 'Act now',
+  high: 'Check soon',
+  moderate: 'Worth a look',
+  informational: 'Good to know',
+  no_findings: 'Nothing found',
+  trusted: 'Trusted by you',
+};
+/**
+ * The five areas on Home's ring. Each is good, warning, danger or unknown ("not checked yet"), with plain words.
+ * There is no overall score: the headline only counts areas that need a look.
+ */
+function dashboardAreas({ apps = /** @type {any[]} */ ([]), trusted = /** @type {string[]} */ ([]), settings = /** @type {Record<string, string>} */ ({}), integrity, network, blocker, zeroClick }) {
+  const scanned = Boolean(settings.lastScan);
+  const counts = { critical: 0, high: 0, moderate: 0 };
+  for (const app of apps) {
+    const p = appPriority(app, trusted);
+    if (p in counts) counts[p] += 1;
+  }
+  const spy = spywareSummary(apps, trusted).serious;
+  const device = integritySummary(integrity);
+  // Until the phone has been checked once, the zero-click steps are unknown rather than "to do".
+  const zc = zeroClick && (scanned || device.total) ? zeroClick.items.filter(i => i.status === 'todo').length : null;
+  const areas = [
+    { id: 'apps', title: 'Apps',
+      state: !scanned ? 'unknown' : counts.critical || counts.high ? 'danger' : counts.moderate ? 'warning' : 'good',
+      words: !scanned ? 'Not checked yet' : counts.critical + counts.high ? `${counts.critical + counts.high} need${counts.critical + counts.high === 1 ? 's' : ''} a look soon` : counts.moderate ? `${counts.moderate} worth a look` : 'Nothing needs you' },
+    { id: 'spyware', title: 'Spyware',
+      state: !scanned ? 'unknown' : spy ? 'danger' : 'good',
+      words: !scanned ? 'Not checked yet' : spy ? `${spy} possible spy app${spy === 1 ? '' : 's'}` : 'None known found' },
+    { id: 'phone', title: 'Phone settings',
+      state: !device.total ? 'unknown' : device.review ? 'warning' : 'good',
+      words: !device.total ? 'Not checked yet' : device.review ? `${device.review} to improve` : 'Set up well' },
+    { id: 'zeroclick', title: 'Zero-click',
+      state: zc === null ? 'unknown' : zc ? 'warning' : 'good',
+      words: zc === null ? 'Not checked yet' : zc ? `${zc} step${zc === 1 ? '' : 's'} to do` : 'Steps done' },
+    { id: 'internet', title: 'Internet',
+      state: (network && network.running) || (blocker && blocker.running) ? 'good' : 'unknown',
+      words: network && network.running ? 'Website watch on' : blocker && blocker.running ? `Blocking ${blocker.blocked.length} app${blocker.blocked.length === 1 ? '' : 's'}` : 'Watch is off' },
+  ];
+  const attention = areas.filter(a => a.state === 'danger' || a.state === 'warning').length;
+  const unknown = areas.filter(a => a.state === 'unknown').length;
+  const headline = attention ? `${attention} thing${attention === 1 ? '' : 's'} to check`
+    : unknown === areas.length ? "Let's check your phone"
+      : unknown ? 'Looking good so far' : 'All clear for now';
+  const detail = attention ? 'Tap an area below to see what to do.'
+    : unknown ? 'Some areas have not been checked yet.'
+      : 'Nothing Tessiv checks needs you right now. That is not a guarantee the phone is safe.';
+  return { areas, headline, detail, attention };
+}
 function eventMatches(event, filter) {
   if (filter === 'all') return true;
   if (filter === 'critical') return event.severity === 'danger';
@@ -235,6 +357,9 @@ function aggregateTraffic(samples) {
   return { uploaded, downloaded };
 }
 module.exports = {
+  PRIORITY_WORDS,
+  dashboardAreas,
+  zeroClickChecklist,
   SPYWARE_GROUPS,
   spywareSummary,
   parseKeep,

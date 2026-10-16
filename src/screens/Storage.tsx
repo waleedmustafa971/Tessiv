@@ -132,7 +132,7 @@ export default function Storage() {
                     {f === 'large'
                       ? '≥ 100 MB'
                       : f === 'apk'
-                        ? 'APK'
+                        ? 'App files'
                         : f[0].toUpperCase() + f.slice(1)}
                   </Label>
                 </Pressable>
@@ -191,7 +191,7 @@ export default function Storage() {
               <Label muted size={12}>
                 {formatBytes(item.size)}
                 {item.duplicate ? ' · SHA-256 duplicate' : ''}
-                {item.apk ? ' · APK' : ''}
+                {item.apk ? ' · app file' : ''}
               </Label>
             </View>
           </Pressable>

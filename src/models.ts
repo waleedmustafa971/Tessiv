@@ -194,6 +194,7 @@ export type IndicatorStatus =
       sources: { id: string; name: string; url: string; license: string; commit?: string }[];
       stalkerware: number;
       watchware: number;
+      advanced?: number;
       packages: number;
       certificates: number;
       domains: number;
@@ -251,6 +252,7 @@ export type Routes = {
   Licenses: undefined;
   Blocker: undefined;
   SpywareCheck: undefined;
+  ZeroClick: undefined;
   ScamCheck: { text?: string; image?: boolean; source?: 'share' | 'selection'; truncated?: boolean; nonce?: number } | undefined;
   DeviceCheck: undefined;
   CacheCleaner: undefined;

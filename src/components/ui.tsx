@@ -120,6 +120,46 @@ export function Icon({
           <Circle {...p} cx="16" cy="12" r="2" />
           <Circle {...p} cx="10" cy="18" r="2" />
         </>
+      ) : name === 'shield' ? (
+        <Path {...p} d="M12 3L20 6V12C20 16.5 16.5 20 12 21C7.5 20 4 16.5 4 12V6Z" />
+      ) : name === 'spy' ? (
+        <>
+          <Circle {...p} cx="7" cy="15" r="3" />
+          <Circle {...p} cx="17" cy="15" r="3" />
+          <Path {...p} d="M10 15H14 M3 10H21 M6 10L8 4H16L18 10" />
+        </>
+      ) : name === 'message' ? (
+        <Path {...p} d="M4 5H20V16H9L5 20V16H4Z" />
+      ) : name === 'block' ? (
+        <>
+          <Circle {...p} cx="12" cy="12" r="9" />
+          <Line {...p} x1="6" y1="6" x2="18" y2="18" />
+        </>
+      ) : name === 'zap' ? (
+        <Path {...p} d="M13 2L4 14H11L10 22L20 9H13Z" />
+      ) : name === 'broom' ? (
+        <Path {...p} d="M14 3L10 11 M6 11H16L19 21H3Z M9 15V21 M13 15V21" />
+      ) : name === 'chat' ? (
+        <>
+          <Path {...p} d="M4 5H20V16H9L5 20V16H4Z" />
+          <Line {...p} x1="8" y1="9" x2="16" y2="9" />
+          <Line {...p} x1="8" y1="12" x2="13" y2="12" />
+        </>
+      ) : name === 'lock' ? (
+        <>
+          <Rect {...p} x="5" y="10" width="14" height="11" rx="2" />
+          <Path {...p} d="M8 10V7A4 4 0 0 1 16 7V10" />
+        </>
+      ) : name === 'restart' ? (
+        <Path {...p} d="M20 12A8 8 0 1 1 17.7 6.3 M20 4V9H15" />
+      ) : name === 'check' ? (
+        <Polyline {...p} points="5,12 10,17 19,7" />
+      ) : name === 'alert' ? (
+        <>
+          <Path {...p} d="M12 3L22 20H2Z" />
+          <Line {...p} x1="12" y1="9" x2="12" y2="14" />
+          <Line {...p} x1="12" y1="17" x2="12" y2="17.5" />
+        </>
       ) : (
         <Path {...p} d="M9 5L16 12L9 19" />
       )}
@@ -324,8 +364,8 @@ export function RiskIndicator({
       {trusted
         ? 'Trusted by you'
         : count
-          ? `${count} review signal${count === 1 ? '' : 's'}`
-          : informational ? `${informational} informational signal${informational === 1 ? '' : 's'}` : 'No rule findings'}
+          ? `${count} thing${count === 1 ? '' : 's'} to look at`
+          : informational ? `${informational} thing${informational === 1 ? '' : 's'} good to know` : 'Nothing found'}
     </Text>
   );
 }
@@ -399,7 +439,7 @@ export function AccessBadge({ state }: { state: 'allowed' | 'denied' | 'unavaila
         fontWeight: state === 'allowed' ? '500' : '400',
       }}
     >
-      {state === 'allowed' ? 'Allowed' : state === 'denied' ? 'Not allowed' : 'State unknown'}
+      {state === 'allowed' ? 'Allowed' : state === 'denied' ? 'Not allowed' : 'Unknown'}
     </Text>
   );
 }
@@ -407,12 +447,12 @@ export function CheckStatus({ status }: { status: string }) {
   const { colors } = useSecurity();
   const [label, color] =
     status === 'ok'
-      ? ['As expected', colors.accent]
+      ? ['Good', colors.accent]
       : status === 'review'
-        ? ['Review', colors.warning]
+        ? ['To improve', colors.warning]
         : status === 'info'
           ? ['Note', colors.secondary]
-          : ['Unavailable', colors.secondary];
+          : ['Unknown', colors.secondary];
   return <Text style={{ color, fontSize: 12, fontWeight: '500' }}>{label}</Text>;
 }
 export function Chip({
@@ -619,7 +659,7 @@ export function AppSecurityRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${count} review signals, ${informational} informational signals`}
+      accessibilityLabel={`${name}, ${count} things to look at, ${informational} things good to know`}
       onPress={onPress}
       style={[
         styles.row,
@@ -724,3 +764,142 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
 });
+
+/** A ring split into equal parts, one per check, each coloured by its state. Shows progress, never a score. */
+export function StatusRing({
+  parts,
+  size = 150,
+  children,
+}: {
+  parts: string[];
+  size?: number;
+  children?: React.ReactNode;
+}) {
+  const { colors } = useSecurity();
+  const stroke = Math.max(8, size / 13);
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const gap = parts.length > 1 ? Math.min(6, c / parts.length / 4) : 0;
+  const len = c / Math.max(1, parts.length);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute' }}>
+        {parts.length === 0 ? (
+          <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.divider} strokeWidth={stroke} fill="none" />
+        ) : (
+          parts.map((color, i) => (
+            <Circle
+              key={i}
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              stroke={color}
+              strokeWidth={stroke}
+              fill="none"
+              strokeDasharray={`${Math.max(1, len - gap)} ${c}`}
+              strokeDashoffset={-i * len}
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            />
+          ))
+        )}
+      </Svg>
+      <View style={{ alignItems: 'center', paddingHorizontal: stroke * 1.5 }}>{children}</View>
+    </View>
+  );
+}
+/** A small round gauge for one reading, such as memory or storage. Unknown values show an empty ring. */
+export function Gauge({
+  label,
+  value,
+  percent,
+  tone = 'normal',
+  size = 74,
+}: {
+  label: string;
+  value: string;
+  percent: number | null;
+  tone?: 'normal' | 'warning' | 'danger';
+  size?: number;
+}) {
+  const { colors } = useSecurity();
+  const stroke = 7;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const fill = tone === 'danger' ? colors.danger : tone === 'warning' ? colors.warning : colors.accent;
+  const shown = percent === null ? 0 : Math.max(0, Math.min(100, percent));
+  return (
+    <View accessible accessibilityLabel={`${label}: ${value}`} style={{ alignItems: 'center', gap: 6, flex: 1 }}>
+      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <Svg width={size} height={size} style={{ position: 'absolute' }}>
+          <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.divider} strokeWidth={stroke} fill="none" />
+          {shown > 0 ? (
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              stroke={fill}
+              strokeWidth={stroke}
+              fill="none"
+              strokeLinecap="round"
+              strokeDasharray={`${(c * shown) / 100} ${c}`}
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            />
+          ) : null}
+        </Svg>
+        <Label size={13} weight="500">
+          {value}
+        </Label>
+      </View>
+      <Label muted size={12}>
+        {label}
+      </Label>
+    </View>
+  );
+}
+/** A square shortcut with an icon, used for the main things a person can do. */
+export function Tile({
+  icon,
+  title,
+  note,
+  tone,
+  onPress,
+}: {
+  icon: string;
+  title: string;
+  note?: string;
+  tone?: 'warning' | 'danger' | 'good';
+  onPress: () => void;
+}) {
+  const { colors } = useSecurity();
+  const accent = tone === 'danger' ? colors.danger : tone === 'warning' ? colors.warning : colors.accent;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={note ? `${title}. ${note}` : title}
+      onPress={onPress}
+      style={{
+        flexBasis: '47%',
+        flexGrow: 1,
+        minHeight: 104,
+        padding: 14,
+        gap: 8,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: tone && tone !== 'good' ? accent : colors.divider,
+        backgroundColor: colors.surface,
+      }}
+    >
+      <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>
+        <Icon name={icon} size={20} color={accent} />
+      </View>
+      <Label weight="500" size={14}>
+        {title}
+      </Label>
+      {note ? (
+        <Label size={12} style={{ color: tone && tone !== 'good' ? accent : colors.secondary }}>
+          {note}
+        </Label>
+      ) : null}
+    </Pressable>
+  );
+}

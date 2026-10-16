@@ -197,7 +197,7 @@ export default function CacheCleaner() {
   if (!scan)
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        <LoadingState title="Measuring app cache…" />
+        <LoadingState title="Measuring temporary files…" />
       </View>
     );
 
@@ -209,7 +209,7 @@ export default function CacheCleaner() {
         </Label>
         <EmptyState
           title="One permission first"
-          detail="To measure how much cache each app holds, Android requires Usage access. Turn on Tessiv in the list that opens, then come back. Nothing leaves your phone."
+          detail="To see how much space each app's temporary files take, Android needs you to allow Tessiv under Usage access. Turn Tessiv on in the list that opens, then come back. Nothing leaves your phone."
           action={
             <Button
               title="Allow Usage access"
@@ -238,17 +238,21 @@ export default function CacheCleaner() {
   return (
     <Page>
       <Label size={30} weight="500">
-        Clean cache
+        Free up space
+      </Label>
+      <Label muted size={13}>
+        Apps keep temporary files (cache) so they open faster. Clearing them frees space and never deletes your photos,
+        messages or settings. Apps make some again as you use them.
       </Label>
       <Surface style={{ padding: 24, gap: 10, alignItems: 'center' }}>
         <Label muted size={12}>
-          APP CACHE FOUND
+          TEMPORARY FILES FOUND
         </Label>
         <Label size={44} weight="500">
           {formatBytes(total)}
         </Label>
         <Label muted size={13} style={{ textAlign: 'center' }}>
-          {scan.appsWithCache ?? 0} of {scan.appsScanned ?? 0} apps hold cache
+          {scan.appsWithCache ?? 0} of {scan.appsScanned ?? 0} apps have temporary files
           {scanning ? ' · updating…' : scan.time ? ` · measured ${new Date(scan.time).toLocaleTimeString()}` : ''}
         </Label>
         <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 8 }}>
@@ -347,8 +351,8 @@ export default function CacheCleaner() {
       ) : null}
 
       <SectionHeader
-        title="Apps with cache"
-        detail="Untick apps to keep their cache. Your choice is remembered. Long-press an app to open its Android page."
+        title="Apps with temporary files"
+        detail="Untick apps you want to leave alone. Tessiv remembers your choice. Press and hold an app to open its Android page."
       />
       {apps.length ? (
         <>

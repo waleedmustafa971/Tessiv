@@ -356,6 +356,36 @@ Mozilla Public License 2.0. Mozilla Foundation and contributors. https://publics
 
 Creative Commons Attribution 4.0 International (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Echap and contributors, https://github.com/AssoEchap/stalkerware-indicators (commit a15f0ed88a78076b2442f3620239e751c9a3af69). Tessiv converted the data to its own signed JSON format in android/app/src/main/assets/indicators/pack.json: malformed entries and Android's public AOSP signing keys were dropped, and certificates from samples.csv were merged into their families. The project asks users who find it useful to consider supporting an organisation that helps survivors of violence against women.
 
+## MVT indicators (advanced spyware)
+
+https://github.com/mvt-project/mvt-indicators (commit b22ddf05e1a31e7732b8895676987c5c3482ef65). Domains, Android app IDs and SHA-256 file hashes were taken from its STIX2 files into Tessiv's signed indicator pack, dropping entries under widely used services. License:
+
+MIT License
+
+Copyright (c) 2022 MVT
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Amnesty International Security Lab investigations
+
+https://github.com/AmnestyTech/investigations (commit 3d8f248a0d015f183724ae7d096a5c46a8bb5fc7), shared under Creative Commons Attribution 2.0 (https://creativecommons.org/licenses/by/2.0/). Indicators for NSO Group Pegasus and other investigations were converted into Tessiv's signed indicator pack: domains, Android app IDs and SHA-256 file hashes, with entries under widely used services dropped.
+
 ## Product film assets (landing/dist/media)
 
 - Music: “Clean Soul” by Kevin MacLeod (incompetech.com), licensed under Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/). Source: https://commons.wikimedia.org/wiki/File:Clean_Soul_(ISRC_USUAN1100198).ogg, file https://upload.wikimedia.org/wikipedia/commons/4/43/Kevin_MacLeod_-_Clean_Soul.ogg (recording, trimmed, level-adjusted, faded and ducked under narration). The credit also appears on the film's last scene.

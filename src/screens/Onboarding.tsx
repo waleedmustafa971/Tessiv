@@ -6,20 +6,20 @@ import { Button, Label, Logo } from '../components/ui';
 import { useSecurity } from '../state/SecurityProvider';
 const steps = [
   [
-    'Understand what’s happening on your device.',
-    'Tessiv brings application capabilities, privacy audits and observed security activity into a clear, local view.',
+    'Know what is happening on your phone.',
+    'Tessiv checks your apps and settings, finds spyware and fake apps, and explains everything in plain words.',
   ],
   [
-    'Your network stays yours.',
-    'Future monitoring uses a local Android VPN, without remote servers or TLS interception. Only one VPN usually runs per profile. Network monitoring is unavailable in this build; it will never take over your connection.',
+    'Your data stays on your phone.',
+    'There is no Tessiv account and no server. Everything is checked on this phone, and nothing about you is sent anywhere.',
   ],
   [
-    'Visibility, with honest limits.',
-    'Audit applications and their camera and microphone permissions. Android protects system-wide sensor activity; STANDARD mode cannot read it. Android’s Privacy Dashboard remains the source for those events.',
+    'Honest about what it can see.',
+    'Tessiv shows which apps can use your camera, microphone and location. Android does not let any app see when others actually use them, so Tessiv never pretends to.',
   ],
   [
-    'Start with what you need.',
-    'Tessiv never records audio, video or your screen. Extra access is optional and asked for only when you use the feature that needs it: Usage access for data and cache sizes, the DNS monitor’s VPN, notifications, and automatic cache cleaning.',
+    'You stay in control.',
+    'Tessiv never records sound, video or your screen. It asks for extra permission only when you use a feature that needs it, and tells you why.',
   ],
 ];
 export default function Onboarding() {
@@ -65,7 +65,7 @@ export default function Onboarding() {
           ) : (
             <>
               <Button
-                title="Run first application audit"
+                title="Check my phone"
                 disabled={busy}
                 onPress={() => {
                   void finish(true);
@@ -80,14 +80,14 @@ export default function Onboarding() {
               />
               <Button
                 secondary
-                title="Continue Without Audit"
+                title="Not now"
                 disabled={busy}
                 onPress={() => {
                   void finish(false);
                 }}
               />
               <Label muted size={12}>
-                The DNS monitor, background watch and AI analyst are off until
+                Website watch, automatic checks and the AI helper stay off until
                 you turn them on.
               </Label>
             </>

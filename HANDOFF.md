@@ -4,7 +4,9 @@ Updated: 2026-10-08, Asia/Dubai. Read this first, then `AGENTS.md`, `ROADMAP.md`
 
 ## Current state (2026-10-16) - supersedes older sections below
 
-- 0.4.0 adds the spyware and fake-app check with a signed indicator pack. The pack-signing private key is `%USERPROFILE%\.tessiv\indicator-pack-signing.pem`; it is not in the repository and must be backed up. To rebuild the pack: `py scripts/build-indicators.py <AssoEchap commit>`, then `node scripts/sign-indicators.mjs`.
+- 0.5.0: plain-language wording throughout (the DNS monitor is "Website watch" in the UI; code names are unchanged), a visual Home dashboard, and the Zero-click protection checklist. The indicator builder now takes three pinned commits (Echap, MVT, Amnesty).
+
+- 0.4.0 adds the spyware and fake-app check with a signed indicator pack. The pack-signing private key is `%USERPROFILE%\.tessiv\indicator-pack-signing.pem`; it is not in the repository and must be backed up. To rebuild the pack: `py scripts/build-indicators.py <AssoEchap commit> <mvt-indicators commit> <AmnestyTech commit>`, then `node scripts/sign-indicators.mjs`.
 - When only `.cjs` files changed, add `:app:createBundleStandaloneJsAndAssets --rerun` to the Gradle command, because the bundle task does not watch `.cjs`.
 - Every feature stays free in the app; pricing is decided later. "Advanced access" (Shizuku) is a free technical mode, not a paid tier. Follow the "Revised order" in `FRONTIER_ROADMAP.md`.
 

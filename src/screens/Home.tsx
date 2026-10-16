@@ -1,74 +1,69 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import NativeSecurity from '../../specs/NativeSecurity';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ActivityTimeline,
   Button,
+  Gauge,
+  Icon,
   Label,
-  Meter,
   Page,
   SectionHeader,
-  SecurityStatusCard,
+  StatusRing,
   Surface,
+  Tile,
 } from '../components/ui';
 import { useSecurity } from '../state/SecurityProvider';
 import type { BlockerStatus, NetworkStatus, Routes, Vitals } from '../models';
 import {
-  protectionStatus,
-  reviewCount,
   appPriority,
-  integritySummary,
+  dashboardAreas,
   formatBytes,
   formatRate,
   heatLevel,
   HEAT_LABELS,
+  PRIORITY_WORDS,
+  spywareSummary,
   trafficRate,
   usage,
+  zeroClickChecklist,
 } from '../core/security.cjs';
-const THERMAL = ['None', 'Light', 'Moderate', 'Severe', 'Critical', 'Emergency', 'Shutdown'];
+
+type Area = { id: string; title: string; state: 'good' | 'warning' | 'danger' | 'unknown'; words: string };
+const BAR_ORDER = ['critical', 'high', 'moderate', 'informational', 'no_findings', 'trusted'] as const;
+
 export default function Home() {
-  const { data, scanning, scan } = useSecurity();
+  const { data, scanning, scan, checking, checkDevice, colors } = useSecurity();
   const nav = useNavigation<NativeStackNavigationProp<Routes>>();
   const [network, setNetwork] = useState<NetworkStatus | null>(null);
-  const [vitals, setVitals] = useState<Vitals | null>(null);
   const [blocker, setBlocker] = useState<BlockerStatus | null>(null);
+  const [hardening, setHardening] = useState<{ api: number; uptime: number; advancedProtection: string } | null>(null);
+  const [vitals, setVitals] = useState<Vitals | null>(null);
   const [rates, setRates] = useState<{ down: number | null; up: number | null }>({ down: null, up: null });
   const previous = useRef<Vitals['traffic'] | null>(null);
   useFocusEffect(
     useCallback(() => {
       let live = true;
-      NativeSecurity.networkStatus()
-        .then((s) => {
-          if (live) setNetwork(JSON.parse(s));
-        })
-        .catch(() => {
-          if (live) setNetwork(null);
-        });
-      NativeSecurity.blockerStatus()
-        .then((s) => {
-          if (live) setBlocker(JSON.parse(s));
-        })
-        .catch(() => {
-          if (live) setBlocker(null);
-        });
+      const load = <T,>(call: () => Promise<string>, set: (v: T | null) => void) =>
+        call()
+          .then((s) => live && set(JSON.parse(s)))
+          .catch(() => live && set(null));
+      load(NativeSecurity.networkStatus, setNetwork);
+      load(NativeSecurity.blockerStatus, setBlocker);
+      load(NativeSecurity.hardeningStatus, setHardening);
       // Live readings refresh every 2 seconds only while Home is on screen.
       const read = () =>
         NativeSecurity.deviceVitals()
           .then((raw) => {
             if (!live) return;
             const next: Vitals = JSON.parse(raw);
-            setRates({
-              down: trafficRate(previous.current, next.traffic, 'rx'),
-              up: trafficRate(previous.current, next.traffic, 'tx'),
-            });
+            setRates({ down: trafficRate(previous.current, next.traffic, 'rx'), up: trafficRate(previous.current, next.traffic, 'tx') });
             previous.current = next.traffic;
             setVitals(next);
           })
-          .catch(() => {
-            if (live) setVitals(null);
-          });
+          .catch(() => live && setVitals(null));
       void read();
       const timer = setInterval(() => void read(), 2000);
       return () => {
@@ -77,270 +72,174 @@ export default function Home() {
       };
     }, []),
   );
+
+  const zeroClick = zeroClickChecklist({ integrity: data.integrity ?? null, hardening, apps: data.apps, settings: data.settings, network, trusted: data.trusted });
+  const board = dashboardAreas({ apps: data.apps, trusted: data.trusted, settings: data.settings, integrity: data.integrity, network, blocker, zeroClick }) as {
+    areas: Area[];
+    headline: string;
+    detail: string;
+    attention: number;
+  };
+  const tone = (s: Area['state']) => (s === 'danger' ? colors.danger : s === 'warning' ? colors.warning : s === 'good' ? colors.accent : colors.divider);
+  const open = (id: string) => {
+    if (id === 'apps') nav.navigate('Main', { screen: 'Applications' } as never);
+    else if (id === 'spyware') nav.navigate('SpywareCheck');
+    else if (id === 'phone') nav.navigate('DeviceCheck');
+    else if (id === 'zeroclick') nav.navigate('ZeroClick');
+    else nav.navigate('Main', { screen: 'Network' } as never);
+  };
+  const checkEverything = async () => {
+    await scan();
+    await checkDevice();
+  };
+
   const memory = vitals?.memory ? usage(vitals.memory.total, vitals.memory.available) : null;
   const storage = vitals?.storage ? usage(vitals.storage.total, vitals.storage.free) : null;
   const temperature = vitals?.battery?.temperature ?? null;
   const heat = heatLevel({ temperature: temperature ?? undefined, thermalStatus: vitals?.thermalStatus ?? undefined });
   const batteryLevel = vitals?.battery?.level ?? null;
   const cacheTotal = data.settings.cacheTotal ? Number(data.settings.cacheTotal) : null;
-  const heatDetail = [
-    temperature !== null ? `Battery ${temperature.toFixed(1)} °C` : null,
-    vitals?.thermalStatus != null ? `Thermal: ${THERMAL[vitals.thermalStatus] ?? vitals.thermalStatus}` : null,
-  ].filter(Boolean).join(' · ');
-  const review = data.apps.filter(
-    (a) => reviewCount(a) > 0 && !data.trusted.includes(a.packageName),
-  ).length;
-  const device = integritySummary(data.integrity);
-  const status = protectionStatus({
-    dnsMonitor: network?.running ?? false,
-    blockedApps: blocker?.running ? blocker.blocked.length : 0,
-    findings: review,
-    deviceReview: device.review,
-    lastScan: Number(data.settings.lastScan),
-  });
-  const watch = data.settings.backgroundWatch ?? 'off';
-  const goto = (tab: string) => nav.navigate('Main', { screen: tab } as never);
+  const spies = spywareSummary(data.apps, data.trusted).serious;
+  const zcTodo = zeroClick.items.filter((i: { status: string }) => i.status === 'todo').length;
+  const scanned = Boolean(data.settings.lastScan);
+  const counts = BAR_ORDER.map((p) => ({ p, n: data.apps.filter((a) => appPriority(a, data.trusted) === p).length }));
+  const barColor = (p: string) =>
+    p === 'critical' || p === 'high' ? colors.danger : p === 'moderate' ? colors.warning : p === 'informational' ? colors.secondary : colors.accent;
+
   return (
     <Page>
-      <View style={{ gap: 4 }}>
-        <Label size={34} weight="500">
-          Your device, understood.
+      <Surface style={{ padding: 22, gap: 18, alignItems: 'center' }}>
+        <StatusRing parts={board.areas.map((a) => tone(a.state))} size={176}>
+          <Icon name="shield" size={30} color={board.attention ? colors.warning : colors.accent} />
+          <Label size={18} weight="500" style={{ textAlign: 'center', marginTop: 6 }}>
+            {board.headline}
+          </Label>
+        </StatusRing>
+        <Label muted size={13} style={{ textAlign: 'center' }}>
+          {board.detail}
         </Label>
-        <Label muted size={13}>
-          {data.settings.lastScan
-            ? `Last audit ${new Date(Number(data.settings.lastScan)).toLocaleString()}`
-            : 'Your first application audit is ready to run.'}
-        </Label>
+        <View style={{ alignSelf: 'stretch', gap: 2 }}>
+          {board.areas.map((a) => (
+            <Pressable
+              key={a.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${a.title}: ${a.words}`}
+              onPress={() => open(a.id)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 }}
+            >
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: a.state === 'unknown' ? colors.secondary : tone(a.state) }} />
+              <Label size={14} style={{ flex: 1 }}>
+                {a.title}
+              </Label>
+              <Label size={13} style={{ color: a.state === 'danger' ? colors.danger : a.state === 'warning' ? colors.warning : colors.secondary }}>
+                {a.words}
+              </Label>
+              <Icon name="chevron" size={15} />
+            </Pressable>
+          ))}
+        </View>
+        <View style={{ alignSelf: 'stretch' }}>
+          <Button
+            title={scanning || checking ? 'Checking your phone…' : scanned ? 'Check my phone again' : 'Check my phone now'}
+            disabled={scanning || checking}
+            onPress={() => void checkEverything()}
+          />
+        </View>
+        {scanned ? (
+          <Label muted size={12}>
+            Last checked {new Date(Number(data.settings.lastScan)).toLocaleString()}
+          </Label>
+        ) : null}
+      </Surface>
+
+      <SectionHeader title="Protect yourself" />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        <Tile icon="spy" title="Find spyware" note={!scanned ? 'Not checked yet' : spies ? `${spies} to check` : 'None found'} tone={spies ? 'danger' : undefined} onPress={() => nav.navigate('SpywareCheck')} />
+        <Tile icon="zap" title="Zero-click protection" note={hardening ? (zcTodo ? `${zcTodo} step${zcTodo === 1 ? '' : 's'} to do` : 'Steps done') : 'See the steps'} tone={zcTodo ? 'warning' : undefined} onPress={() => nav.navigate('ZeroClick')} />
+        <Tile icon="message" title="Check a message" note="Texts, links, screenshots, QR codes" onPress={() => nav.navigate('ScamCheck')} />
+        <Tile icon="block" title="Block apps' internet" note={blocker?.running ? `Blocking ${blocker.blocked.length}` : 'Choose apps'} onPress={() => nav.navigate('Blocker')} />
+        <Tile icon="broom" title="Free up space" note={cacheTotal !== null ? `${formatBytes(cacheTotal)} to free` : 'Clear temporary files'} onPress={() => nav.navigate('CacheCleaner')} />
+        {data.settings.aiEnabled === 'true' ? (
+          <Tile icon="chat" title="Ask Tessiv" note="Questions in plain words" onPress={() => nav.navigate('AskTessiv')} />
+        ) : (
+          <Tile icon="lock" title="Phone settings" note="Screen lock, updates and more" onPress={() => nav.navigate('DeviceCheck')} />
+        )}
       </View>
-      <SecurityStatusCard {...status} />
-      <SectionHeader title="Live status" detail="Updates every 2 seconds while this screen is open." />
-      <Surface style={{ padding: 20, gap: 22 }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
-          <Meter
-            title="Memory (RAM)"
-            value={memory ? `${memory.percent}% used` : 'Unavailable'}
-            detail={memory && vitals?.memory ? `${formatBytes(memory.used)} of ${formatBytes(vitals.memory.total)}${vitals.memory.low ? ' · low' : ''}` : undefined}
+
+      <SectionHeader title="Your phone right now" detail="Updates every 2 seconds while you look." />
+      <Surface style={{ padding: 18, gap: 18 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Gauge
+            label="Memory"
+            value={memory ? `${memory.percent}%` : '—'}
             percent={memory?.percent ?? null}
             tone={vitals?.memory?.low ? 'danger' : memory && memory.percent >= 85 ? 'warning' : 'normal'}
           />
-          <Meter
-            title="Internal storage"
-            value={storage ? `${storage.percent}% used` : 'Unavailable'}
-            detail={storage && vitals?.storage ? `${formatBytes(vitals.storage.free)} free of ${formatBytes(vitals.storage.total)}` : undefined}
+          <Gauge
+            label="Storage"
+            value={storage ? `${storage.percent}%` : '—'}
             percent={storage?.percent ?? null}
             tone={storage && storage.percent >= 95 ? 'danger' : storage && storage.percent >= 85 ? 'warning' : 'normal'}
           />
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
-          <Meter
-            title="Heat"
-            value={HEAT_LABELS[heat as keyof typeof HEAT_LABELS]}
-            detail={heatDetail || undefined}
-            // Scale: 25 C empty, 50 C full. The battery sensor is the only temperature apps can read.
-            percent={temperature !== null ? ((temperature - 25) / 25) * 100 : null}
-            tone={heat === 'very_hot' ? 'danger' : heat === 'hot' || heat === 'warm' ? 'warning' : 'normal'}
-          />
-          <Meter
-            title="Battery"
-            value={batteryLevel !== null ? `${Math.round(batteryLevel)}%` : 'Unavailable'}
-            detail={vitals?.battery ? `${vitals.battery.charging ? 'Charging' : 'On battery'}${vitals.powerSave ? ' · battery saver' : ''}` : undefined}
+          <Gauge
+            label={vitals?.battery?.charging ? 'Charging' : 'Battery'}
+            value={batteryLevel !== null ? `${Math.round(batteryLevel)}%` : '—'}
             percent={batteryLevel}
             tone={batteryLevel !== null && batteryLevel <= 15 && !vitals?.battery?.charging ? 'danger' : 'normal'}
           />
+          <Gauge
+            label="Heat"
+            value={HEAT_LABELS[heat as keyof typeof HEAT_LABELS]}
+            // 25 °C empty, 50 °C full. The battery sensor is the only temperature apps can read.
+            percent={temperature !== null ? ((temperature - 25) / 25) * 100 : null}
+            tone={heat === 'very_hot' ? 'danger' : heat === 'hot' || heat === 'warm' ? 'warning' : 'normal'}
+          />
         </View>
-        <View style={{ flexDirection: 'row', gap: 20 }}>
-          <View style={{ flex: 1 }}>
-            <Label size={20}>{formatRate(rates.down)}</Label>
-            <Label muted size={12}>
-              Download now
-            </Label>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Label size={20}>{formatRate(rates.up)}</Label>
-            <Label muted size={12}>
-              Upload now
-            </Label>
-          </View>
-        </View>
-      </Surface>
-      <Surface style={{ padding: 20, gap: 12 }}>
-        <View style={{ gap: 2 }}>
-          <Label muted size={12}>
-            APP CACHE
-          </Label>
-          <Label size={26} weight="500">
-            {cacheTotal !== null ? formatBytes(cacheTotal) : 'Not measured'}
-          </Label>
-          <Label muted size={12}>
-            {data.settings.cacheScan
-              ? `Measured ${new Date(Number(data.settings.cacheScan)).toLocaleString()}`
-              : 'Find out how much space app cache uses.'}
-          </Label>
-        </View>
-        <Button title="Clean Cache" onPress={() => nav.navigate('CacheCleaner')} />
-      </Surface>
-      <Surface style={{ padding: 20, gap: 12 }}>
         <Label muted size={12}>
-          EVERYDAY PROTECTION
+          {[
+            storage && vitals?.storage ? `${formatBytes(vitals.storage.free)} free space` : null,
+            temperature !== null ? `Battery ${temperature.toFixed(1)} °C` : null,
+            `Downloading ${formatRate(rates.down)}`,
+            `Uploading ${formatRate(rates.up)}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </Label>
-        <Label muted size={13}>
-          Check for spyware and fake apps, or a suspicious message, link, screenshot or QR code. You can also share text to Tessiv from any app.
-        </Label>
-        <Button title="Check for Spyware" onPress={() => nav.navigate('SpywareCheck')} />
-        <Button secondary title="Check a Message" onPress={() => nav.navigate('ScamCheck')} />
-        <Button secondary title="Block Internet for Apps" onPress={() => nav.navigate('Blocker')} />
       </Surface>
-      <Surface>
-        <View style={{ padding: 20, flexDirection: 'row', gap: 24 }}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Label size={32}>
-              {data.settings.lastScan ? data.apps.length : '—'}
-            </Label>
-            <Label muted size={12}>
-              Applications analyzed
-            </Label>
+
+      <SectionHeader title="Your apps" detail={scanned ? `${data.apps.length} apps checked` : 'Check your phone to see your apps here.'} />
+      {scanned ? (
+        <Surface style={{ padding: 18, gap: 12 }}>
+          <View style={{ flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', backgroundColor: colors.divider }}>
+            {counts.filter((c) => c.n).map((c) => (
+              <View key={c.p} style={{ flex: c.n, backgroundColor: barColor(c.p), opacity: c.p === 'trusted' ? 0.55 : 1 }} />
+            ))}
           </View>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Label size={32}>{data.settings.lastScan ? review : '—'}</Label>
-            <Label muted size={12}>
-              Require review
-            </Label>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            {counts.filter((c) => c.n).map((c) => (
+              <View key={c.p} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: barColor(c.p), opacity: c.p === 'trusted' ? 0.55 : 1 }} />
+                <Label size={12}>
+                  {PRIORITY_WORDS[c.p]} {c.n}
+                </Label>
+              </View>
+            ))}
           </View>
-        </View>
-      </Surface>
-      <View style={{gap: 8}}>
-        <SectionHeader title="Audit priorities" />
-        {['critical','high','moderate','informational','trusted','no_findings'].map(priority => (
-          <View key={priority} style={{flexDirection:'row', justifyContent:'space-between'}}>
-            <Label muted>{priority === 'no_findings' ? 'No rule findings' : priority[0].toUpperCase() + priority.slice(1)}</Label>
-            <Label>{data.settings.lastScan ? data.apps.filter(a => appPriority(a, data.trusted) === priority).length : '—'}</Label>
-          </View>
-        ))}
-        <Label muted size={12}>Priorities describe review signals. Only your explicit classification marks an app trusted; no findings does not establish safety. Rescan to apply updated rules.</Label>
-      </View>
-      {Number(data.settings.unreadablePackages) > 0 ? (
-        <Label muted>
-          {data.settings.unreadablePackages} packages could not be read. Audit
-          results are incomplete.
-        </Label>
+          <Label muted size={12}>
+            These describe what apps can do, not proof that an app is harmful. Only you can mark an app as trusted.
+          </Label>
+        </Surface>
       ) : null}
-      <SectionHeader
-        title="Device check"
-        detail={
-          data.integrity
-            ? `Last checked ${new Date(data.integrity.time).toLocaleString()}`
-            : 'Lock screen, boot state, debugging and network trust settings.'
-        }
-      />
-      <View style={{ flexDirection: 'row', gap: 24 }}>
-        <View style={{ flex: 1 }}>
-          <Label size={25}>{data.integrity ? device.review : '—'}</Label>
-          <Label muted size={12}>
-            To review
-          </Label>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Label size={25}>{data.integrity ? device.ok : '—'}</Label>
-          <Label muted size={12}>
-            As expected
-          </Label>
-        </View>
-      </View>
-      <SectionHeader
-        title="Network visibility"
-        detail={
-          network?.running
-            ? "DNS monitor running. Lookups through Android's resolver are observed."
-            : 'DNS monitor off. Start it in Network to see lookups.'
-        }
-      />
-      <View style={{ flexDirection: 'row', gap: 24 }}>
-        <View style={{ flex: 1 }}>
-          <Label size={25}>{network?.running ? network.queries : '—'}</Label>
-          <Label muted size={12}>
-            Lookups observed
-          </Label>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Label size={25}>{network?.running ? network.blocked : '—'}</Label>
-          <Label muted size={12}>
-            Refused by your rules
-          </Label>
-        </View>
-      </View>
-      <Label muted size={12}>
-        Background watch:{' '}
-        {watch === 'off'
-          ? 'off. Changes are compared only when you scan.'
-          : `about every ${watch} hour${watch === '1' ? '' : 's'}${data.settings.lastBackgroundCheck ? `, last ran ${new Date(Number(data.settings.lastBackgroundCheck)).toLocaleString()}` : ', not run yet'}.`}
-      </Label>
-      <SectionHeader title="Take a closer look" />
-      <View style={{ gap: 10 }}>
-        <Button
-          title={scanning ? 'Analyzing applications…' : 'Scan Applications'}
-          onPress={() => {
-            void scan();
-          }}
-          disabled={scanning}
-        />
-        {data.settings.aiEnabled === 'true' ? (
-          <>
-            <Button title="Ask Tessiv" secondary onPress={() => nav.navigate('AskTessiv')} />
-            <Button
-              title="Summarize Today's Activity"
-              secondary
-              onPress={() => nav.navigate('AskTessiv', { task: 'summary', days: 1 })}
-            />
-          </>
-        ) : null}
-        <Button
-          title="Check Device Security"
-          secondary
-          onPress={() => nav.navigate('DeviceCheck')}
-        />
-        <Button
-          title="Review Permissions"
-          secondary
-          onPress={() => goto('Privacy')}
-        />
-        <Button
-          title="Inspect Recent Activity"
-          secondary
-          onPress={() => goto('Activity')}
-        />
-        <Button
-          title="Clean Selected Files"
-          secondary
-          onPress={() => nav.navigate('Storage')}
-        />
-        <Button
-          title="Open Network Monitor"
-          secondary
-          onPress={() => goto('Network')}
-        />
-      </View>
-      <SectionHeader
-        title="Recent activity"
-        detail={`${data.events.length} retained events available in this view`}
-      />
+
+      <SectionHeader title="Recent activity" />
       {data.events.length ? (
-        data.events
-          .slice(0, 3)
-          .map((e) => (
-            <ActivityTimeline
-              key={e.id}
-              event={e}
-              onPress={() => nav.navigate('EventDetails', { id: e.id })}
-            />
-          ))
+        data.events.slice(0, 3).map((e) => <ActivityTimeline key={e.id} event={e} onPress={() => nav.navigate('EventDetails', { id: e.id })} />)
       ) : (
-        <Label muted>
-          No activity recorded yet. Actions you perform will appear here.
-        </Label>
+        <Label muted>Nothing yet. What Tessiv finds and does will show up here.</Label>
       )}
       <Label muted size={12}>
-        Local processing. No account, analytics, or telemetry. A lack of
-        findings is not proof that your device is secure.
+        Everything is checked on your phone. No account, no ads, nothing sent anywhere. Finding nothing is good news, but
+        not a guarantee.
       </Label>
     </Page>
   );

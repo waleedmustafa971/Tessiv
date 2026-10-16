@@ -59,19 +59,19 @@ object NetworkMonitor {
 
     @Synchronized fun started(context: Context) {
         running = true; startedAt = System.currentTimeMillis(); lastError = null; queries = 0; blocked = 0; failed = 0; recent.clear(); reportedThreats.clear()
-        SecurityDatabase.get(context).event("network", "neutral", "DNS monitor started", "Hostname lookups from apps are observed on this device and your DNS rules are enforced. Connections that don't use the system resolver are not covered.")
+        SecurityDatabase.get(context).event("network", "neutral", "Website watch started", "Tessiv now sees which websites your apps ask for and blocks the ones you chose and known spyware servers. Apps that look up websites in their own private way are not covered.")
     }
 
     @Synchronized fun stopped(context: Context, reason: String?, severity: String) {
         if (!running) return
         running = false
         flush(context)
-        if (reason != null) SecurityDatabase.get(context).event("network", severity, "DNS monitor stopped", reason)
+        if (reason != null) SecurityDatabase.get(context).event("network", severity, "Website watch stopped", reason)
     }
 
     @Synchronized fun failed(context: Context, reason: String) {
         lastError = reason
-        SecurityDatabase.get(context).event("network", "warning", "DNS monitor could not start", reason)
+        SecurityDatabase.get(context).event("network", "warning", "Website watch could not start", reason)
     }
 
     fun identity(context: Context, uid: Int): Pair<String?, String> {
@@ -94,8 +94,9 @@ object NetworkMonitor {
         queries++; if (action == "blocked") blocked++; if (action == "failed") failed++
         question?.let { q -> threat(q.name)?.let { family ->
             // One timeline entry per domain per monitoring session, so a retrying app cannot flood the history.
-            if (reportedThreats.size < 200 && reportedThreats.add(q.name)) SecurityDatabase.get(context).event("network", "warning", "Lookup of a known stalkerware domain",
-                "$app looked up ${q.name}, listed for ${family.name} in the Echap stalkerware indicators. ${if (action == "blocked") "Tessiv refused it." else "It was allowed because blocking known threats is off."} If you were visiting that company's website this is expected; otherwise an app on this phone may be reporting to it.")
+            if (reportedThreats.size < 200 && reportedThreats.add(q.name)) SecurityDatabase.get(context).event("network", if (family.advanced) "danger" else "warning",
+                if (family.advanced) "Contact with a known advanced-spyware server" else "Contact with a known stalkerware server",
+                "$app tried to reach ${q.name}, a server used by ${family.name} (${family.kind}, listed by ${family.credit}). ${if (action == "blocked") "Tessiv blocked it." else "It was allowed because blocking known spyware servers is off."} If you opened that website yourself this can be expected; otherwise an app on this phone may be reporting to it.")
         } }
         recent.addFirst(JSONObject().put("time", now).put("domain", domain).put("type", question?.let { Dns.typeName(it.type) } ?: "?")
             .put("uid", uid).put("app", app).put("packageName", pkg ?: JSONObject.NULL).put("action", action).put("rcode", rcode ?: JSONObject.NULL)

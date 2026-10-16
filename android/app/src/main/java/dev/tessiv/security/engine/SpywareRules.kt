@@ -27,10 +27,12 @@ object SpywareRules {
             val packageFamily = pack.byPackage(app.packageName)
             val family = certFamily ?: packageFamily
             when {
-                family != null && family.stalkerware && certFamily != null -> out += Finding("stalkerware_certificate", "danger",
-                    "Signed with the same key as ${family.name}, a known stalkerware app (Echap stalkerware indicators). This is a strong sign of monitoring software.", SAFETY, "high")
-                family != null && family.stalkerware -> out += Finding("stalkerware_package", "warning",
-                    "Has the same package name as ${family.name}, a known stalkerware app (Echap stalkerware indicators). Its signing key did not match the known ones, so it could be a new version or an unrelated app with the same name.", SAFETY, "high")
+                family != null && family.malicious && certFamily != null -> out += Finding("stalkerware_certificate", "danger",
+                    "Signed with the same key as ${family.name}, known ${family.kind} (listed by ${family.credit}). This is a strong sign that this app spies on the phone.", SAFETY, "high")
+                family != null && family.advanced -> out += Finding("stalkerware_package", "danger",
+                    "Has the same app ID as ${family.name}, known ${family.kind} (listed by ${family.credit}). Advanced spyware is rare and usually aimed at specific people.", SAFETY, "high")
+                family != null && family.malicious -> out += Finding("stalkerware_package", "warning",
+                    "Has the same app ID as ${family.name}, known ${family.kind} (listed by ${family.credit}). Its signing key didn't match the known ones, so it could be a new version or an unrelated app with the same ID.", SAFETY, "high")
                 family != null -> out += Finding("monitoring_app", "warning",
                     "This is ${family.name}, a monitoring or remote-support app. That is expected if you or your organisation installed it on purpose.",
                     "If you don't recognise it, check who set it up and remove it in Android settings.", "moderate")
@@ -39,7 +41,7 @@ object SpywareRules {
                 val signedByOwner = app.certificatesSha256.any { it in official.certificatesSha256 }
                 if (app.packageName in official.packages && !signedByOwner && app.certificatesSha256.isNotEmpty()) {
                     out += Finding("repackaged", "warning",
-                        "Uses the package of ${official.name} but is signed with a different key than the official app. It is potentially repackaged: a modified copy, which can include added tracking or malware.",
+                        "Has the app ID of ${official.name} but a different developer signature than the real app. It is probably a modified copy, which can include hidden tracking or malware.",
                         "Remove it and install ${official.name} from Google Play or the developer's own site.", "high")
                 } else if (app.packageName !in official.packages && !signedByOwner && !fromPlay && !app.system &&
                     official.labels.any { normalize(it) == normalize(app.label) }) {

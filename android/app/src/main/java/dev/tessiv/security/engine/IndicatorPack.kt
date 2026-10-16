@@ -7,8 +7,15 @@ import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 
-data class IndicatorFamily(val name: String, val type: String, val packages: List<String>, val certificatesSha1: List<String>, val domains: List<String>) {
+data class IndicatorFamily(val name: String, val type: String, val packages: List<String>, val certificatesSha1: List<String>, val domains: List<String>, val source: String = "assoechap") {
     val stalkerware get() = type == "stalkerware"
+    /** Advanced ("mercenary") spyware sold to governments, as documented by Amnesty International and MVT. */
+    val advanced get() = type == "mercenary"
+    val malicious get() = type != "watchware"
+    /** Who documented it, in words a user can look up. */
+    val credit get() = when (source) { "amnesty" -> "Amnesty International"; "mvt" -> "the MVT project"; else -> "Echap stalkerware indicators" }
+    /** Plain words for what it is. */
+    val kind get() = when (type) { "mercenary" -> "advanced spyware"; "watchware" -> "monitoring app"; else -> "stalkerware" }
 }
 
 data class OfficialApp(val name: String, val labels: List<String>, val packages: List<String>, val certificatesSha256: Set<String>)
@@ -24,7 +31,7 @@ class IndicatorPack private constructor(
     private val byPackage = families.flatMap { f -> f.packages.map { it to f } }.toMap()
     private val byCertificate = families.flatMap { f -> f.certificatesSha1.map { it to f } }.toMap()
     // Only stalkerware infrastructure; monitoring-app vendors' own sites are ordinary companies.
-    private val byDomain = families.filter { it.stalkerware }.flatMap { f -> f.domains.map { it to f } }.toMap()
+    private val byDomain = families.filter { it.malicious }.flatMap { f -> f.domains.map { it to f } }.toMap()
 
     fun byPackage(name: String) = byPackage[name]
     fun byCertificate(sha1: String) = byCertificate[sha1.lowercase()]
@@ -39,7 +46,7 @@ class IndicatorPack private constructor(
     }
 
     fun summary(): JSONObject = JSONObject().put("verified", true).put("version", version).put("created", created).put("sources", sources)
-        .put("stalkerware", families.count { it.stalkerware }).put("watchware", families.count { !it.stalkerware })
+        .put("stalkerware", families.count { it.stalkerware }).put("watchware", families.count { it.type == "watchware" }).put("advanced", families.count { it.advanced })
         .put("packages", byPackage.size).put("certificates", byCertificate.size).put("domains", byDomain.size)
         .put("samples", samples.size).put("officialApps", officialApps.size)
 
@@ -63,9 +70,9 @@ class IndicatorPack private constructor(
             require(json.getInt("schemaVersion") == 1)
             val families = json.getJSONArray("families").let { a -> (0 until minOf(a.length(), 5000)).map { i ->
                 val f = a.getJSONObject(i)
-                IndicatorFamily(f.getString("name").take(80), if (f.getString("type") == "watchware") "watchware" else "stalkerware",
+                IndicatorFamily(f.getString("name").take(80), when (f.getString("type")) { "watchware" -> "watchware"; "mercenary" -> "mercenary"; else -> "stalkerware" },
                     strings(f, "packages"), strings(f, "certificatesSha1").filter { it.matches(SHA1) },
-                    strings(f, "domains").map { it.lowercase() })
+                    strings(f, "domains").map { it.lowercase() }, f.optString("source", "assoechap").take(20))
             } }
             val samples = HashMap<String, IndicatorFamily>()
             json.optJSONArray("samples")?.let { a -> for (i in 0 until minOf(a.length(), 200_000)) {

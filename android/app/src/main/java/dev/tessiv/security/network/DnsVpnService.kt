@@ -59,19 +59,19 @@ class DnsVpnService : VpnService() {
         return START_STICKY
     }
 
-    override fun onRevoke() { shutdown("Android disconnected the DNS monitor, usually because another VPN started or it was turned off in Settings.", "warning"); stopSelf() }
-    override fun onDestroy() { shutdown("The DNS monitor service ended.", "neutral"); super.onDestroy() }
+    override fun onRevoke() { shutdown("Android stopped website watch, usually because another VPN app started or it was turned off in Settings.", "warning"); stopSelf() }
+    override fun onDestroy() { shutdown("Website watch ended.", "neutral"); super.onDestroy() }
 
     @Synchronized private fun establish(): Boolean {
         NetworkMonitor.loadRules(this)
-        val builder = Builder().setSession("Tessiv DNS monitor").setMtu(1500)
+        val builder = Builder().setSession("Tessiv website watch").setMtu(1500)
             .addAddress(INTERFACE_ADDRESS, 32).addRoute(DNS_ADDRESS, 32).addDnsServer(DNS_ADDRESS)
             .setConfigureIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
         try { builder.addDisallowedApplication(packageName) } catch (_: PackageManager.NameNotFoundException) {}
         // Otherwise Android treats every network as metered while the VPN is up.
         if (Build.VERSION.SDK_INT >= 29) builder.setMetered(false)
         val fd = try { builder.establish() } catch (_: Exception) { null }
-        if (fd == null) { NetworkMonitor.failed(this, "Android did not allow the VPN interface. Start the monitor from Tessiv to grant VPN permission."); return false }
+        if (fd == null) { NetworkMonitor.failed(this, "Android did not allow it. Start website watch from Tessiv and allow the connection request."); return false }
         tun = fd; active = true
         // Core size equals max size: with a bounded queue, extra threads would only start once 256 lookups were waiting.
         workers = ThreadPoolExecutor(8, 8, 30, TimeUnit.SECONDS, ArrayBlockingQueue(256), ThreadPoolExecutor.DiscardPolicy()).apply { allowCoreThreadTimeOut(true) }

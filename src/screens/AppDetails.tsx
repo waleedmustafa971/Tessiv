@@ -17,7 +17,7 @@ import {
   Surface,
 } from '../components/ui';
 import { useSecurity } from '../state/SecurityProvider';
-import { ACCESS_TYPES, accessState } from '../core/security.cjs';
+import { ACCESS_TYPES, accessState, PRIORITY_WORDS } from '../core/security.cjs';
 import { AiAnswer } from '../components/ai';
 import { useAiAnswer } from '../state/useAi';
 import { useNavigation } from '@react-navigation/native';
@@ -75,8 +75,8 @@ export default function AppDetails({
     return (
       <Page>
         <EmptyState
-          title="Application unavailable"
-          detail="The application may have been removed or is not visible in the latest scan."
+          title="App not found"
+          detail="It may have been removed since the last check."
         />
       </Page>
     );
@@ -102,17 +102,17 @@ export default function AppDetails({
         </View>
       </View>
       <Button
-        title="Open Android application settings"
+        title="Open this app in Android settings"
         onPress={() => {
           void act(() => NativeSecurity.openSettings(`app:${a.packageName}`));
         }}
       />
-      <SectionHeader title="Installation" />
+      <SectionHeader title="About this app" />
       <Surface>
         <SettingsRow title="Version" value={a.version} />
         <SettingsRow
-          title="Install source"
-          detail={a.installer ?? 'Unavailable — no source was inferred'}
+          title="Installed from"
+          detail={a.installer === 'com.android.vending' ? 'Google Play' : a.installer ?? 'Unknown: Android did not say'}
         />
         <SettingsRow
           title="Installed"
@@ -123,20 +123,20 @@ export default function AppDetails({
           detail={new Date(a.lastUpdate).toLocaleString()}
         />
         <SettingsRow
-          title="Package type"
-          value={a.system ? 'System' : 'User installed'}
+          title="Type"
+          value={a.system ? 'Came with the phone' : 'Installed later'}
         />
-        <SettingsRow title="APK parts" value={`${a.splitApks + 1}`} />
+        <SettingsRow title="App ID" detail={a.packageName} />
       </Surface>
       {data.settings.aiEnabled === 'true' ? (
         <View style={{ gap: 10 }}>
-          <SectionHeader title="Tessiv AI" detail="On-device explanations of the findings below. Tessiv's rules stay in charge." />
+          <SectionHeader title="Tessiv AI" detail="Plain explanations, made on your phone. Tessiv's own checks still decide what matters." />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {(
               [
                 ['Explain with Tessiv AI', 'explain'],
-                ['Why was this flagged?', 'why'],
-                ['Recommended actions', 'actions'],
+                ['Why did Tessiv point this out?', 'why'],
+                ['What should I do?', 'actions'],
               ] as const
             ).map(([label, task]) => (
               <View key={task} style={{ minWidth: 150, flexGrow: 1 }}>
@@ -151,45 +151,45 @@ export default function AppDetails({
         </View>
       ) : null}
       <SectionHeader
-        title="Review signals"
-        detail="Heuristics identify capabilities to review; they are not malware verdicts."
+        title="What Tessiv noticed"
+        detail="Things this app can do that are worth knowing. They are not proof the app is harmful."
       />
       {a.findings.length ? (
         a.findings.map((f) => (
           <SecurityAlert
             key={f.id}
             tone={f.severity}
-            title={`${f.priority ?? (f.severity === 'danger' ? 'critical' : 'moderate')}: ${f.explanation}`}
+            title={`${PRIORITY_WORDS[f.priority === 'informational' ? 'informational' : f.severity === 'danger' ? 'critical' : f.priority ?? 'moderate']}: ${f.explanation}`}
             detail={f.recommendation}
           />
         ))
       ) : (
         <Label muted>
-          No rules produced findings. This does not establish that the app is
-          safe.
+          Tessiv noticed nothing about this app. That is good, but not a
+          guarantee that it is safe.
         </Label>
       )}
       <Surface>
         <SettingsRow
-          title="Trust this application"
-          detail="Your classification keeps findings visible and excludes it from review counts."
+          title="I trust this app"
+          detail="Tessiv stops counting it as needing a look. What it noticed stays visible."
           switchValue={trusted}
           onSwitch={(v) => {
             void trust(a.packageName, v);
           }}
         />
         <SettingsRow
-          title="Accessibility service declared"
+          title="Can ask to control the screen (accessibility)"
           value={a.accessibilityDeclared ? 'Yes' : 'No'}
         />
         <SettingsRow
-          title="Administrator receiver declared"
+          title="Can ask to manage the phone (device admin)"
           value={a.adminDeclared ? 'Yes' : 'No'}
         />
       </Surface>
       <SectionHeader
-        title="Access"
-        detail="Runtime permissions and special access this app requests, as of your last scan."
+        title="Powerful access"
+        detail="Sensitive things this app can ask for, as of the last check."
       />
       <Surface>
         {access.length ? (
@@ -220,13 +220,13 @@ export default function AppDetails({
           ))
         ) : (
           <SettingsRow
-            title={a.special ? 'No sensitive access requested' : 'Rescan to read special access'}
+            title={a.special ? 'Asks for nothing sensitive' : 'Check your apps again to see this'}
           />
         )}
       </Surface>
       <SectionHeader
-        title="Permissions"
-        detail="Grant state is a scan-time snapshot; open Android settings to change access."
+        title="All permissions"
+        detail="As of the last check. Change them in Android settings."
       />
       <Surface>
         {a.permissions.length ? (
@@ -247,12 +247,12 @@ export default function AppDetails({
             </View>
           ))
         ) : (
-          <SettingsRow title="No requested permissions returned" />
+          <SettingsRow title="Asks for no permissions" />
         )}
       </Surface>
       <SectionHeader
-        title="Signing certificates"
-        detail="SHA-256 fingerprints; a certificate is not a security verdict."
+        title="Developer's signature"
+        detail="A unique code that shows who built this app. It says who made it, not whether it is safe."
       />
       {a.certificates.map((cert) => (
         <Label key={cert} muted size={11}>
@@ -264,10 +264,10 @@ export default function AppDetails({
         disabled={!a.apkReadable || hashing}
         title={
           hashing
-            ? 'Hashing APK files…'
+            ? 'Checking the app file…'
             : a.apkReadable
-              ? 'Calculate APK fingerprints'
-              : 'APK files unreadable'
+              ? 'Compare app file with known spyware'
+              : "Android doesn't let Tessiv read this app's file"
         }
         onPress={() => {
           setHashing(true);
@@ -285,13 +285,13 @@ export default function AppDetails({
         </Label>
       ) : null}
       <SectionHeader
-        title="Network activity"
-        detail="Hostnames this app looked up while the DNS monitor ran."
+        title="Websites this app asked for"
+        detail="Seen while website watch was on."
       />
       <Surface>
         <SettingsRow
-          title="Refuse all lookups from this app"
-          detail="Most connections fail without DNS. Hard-coded addresses and the app's own encrypted DNS are not affected. Applies while the DNS monitor runs."
+          title="Block every website for this app"
+          detail="Stops most of its internet while website watch is on. To cut it off completely, use the internet blocker."
           switchValue={appRule !== undefined}
           onSwitch={(v) => {
             void act(() => NativeSecurity.setNetworkRule(`app:${a.packageName}`, v)).then(() =>
@@ -300,20 +300,20 @@ export default function AppDetails({
           }}
         />
         {lookups === null ? (
-          <SettingsRow title="Lookup history unavailable" />
+          <SettingsRow title="Website history unavailable" />
         ) : lookups.length ? (
           lookups.slice(0, 30).map((l) => (
             <SettingsRow
               key={l.id}
               title={l.domain}
-              detail={`Last ${new Date(l.lastSeen).toLocaleString()}${l.blocked ? ` · ${l.blocked} refused` : ''}`}
+              detail={`Last ${new Date(l.lastSeen).toLocaleString()}${l.blocked ? ` · ${l.blocked} blocked` : ''}`}
               value={`${l.queries}`}
             />
           ))
         ) : (
           <SettingsRow
-            title="No lookups recorded"
-            detail="None observed while the monitor ran, or history was cleared."
+            title="No websites seen yet"
+            detail="None while website watch was on, or the history was cleared."
           />
         )}
       </Surface>

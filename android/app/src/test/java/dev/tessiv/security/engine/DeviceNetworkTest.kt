@@ -85,7 +85,7 @@ class DeviceNetworkTest {
   val after=IntegrityRules.evaluate(IntegrityFacts(usbDebugging=true,vpn="other",userCertificates=listOf("Unknown CA")),today)
   val old=JSONArray().apply{before.forEach{put(it.json())}}
   val changes=IntegrityRules.compare(old,after)
-  assertEquals(setOf("Device check changed: USB debugging","Device check changed: User certificates"),changes.map{it.title}.toSet())
+  assertEquals(setOf("Phone setting changed: Computer control over USB","Phone setting changed: Extra security certificates"),changes.map{it.title}.toSet())
   assertTrue(changes.all{it.severity=="warning" && it.category=="system"})
   assertTrue(IntegrityRules.compare(null,after).isEmpty())
   assertTrue(IntegrityRules.compare(JSONArray().apply{after.forEach{put(it.json())}},after).isEmpty())
@@ -115,11 +115,11 @@ class DeviceNetworkTest {
   val before=JSONObject("""{"packageName":"test.app","name":"Fixture","version":"1","lastUpdate":1,"permissions":[],"special":[{"id":"overlay","state":"denied"},{"id":"notification_listener","state":"unavailable"}]}""")
   val after=JSONObject(before.toString()).put("special",JSONArray("""[{"id":"overlay","state":"allowed"},{"id":"notification_listener","state":"allowed"}]"""))
   val events=ScanChanges.compare(JSONArray().put(before),JSONArray().put(after),true)
-  assertEquals(1,events.size);assertEquals("warning",events.single().severity);assertTrue(events.single().detail.contains("Display over other apps: denied → allowed"))
+  assertEquals(1,events.size);assertEquals("warning",events.single().severity);assertTrue(events.single().detail.contains("Draw over other apps: not allowed → allowed"))
   val legacy=JSONObject(before.toString());legacy.remove("special")
   assertTrue(ScanChanges.compare(JSONArray().put(legacy),JSONArray().put(after),true).isEmpty())
   assertTrue(ScanChanges.compare(JSONArray().put(before),JSONArray(),true).isEmpty())
-  assertEquals("Application removal observed",ScanChanges.compare(JSONArray().put(before),JSONArray(),true,setOf("test.app")).single().title)
+  assertEquals("App removed",ScanChanges.compare(JSONArray().put(before),JSONArray(),true,setOf("test.app")).single().title)
  }
 
  private fun query(name: String, type: Int=1, id: Int=0x1234): ByteArray {

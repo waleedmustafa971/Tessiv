@@ -81,7 +81,7 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
             "cacheKeep" -> value.length<=40000 && (value.isEmpty() || value.split(',').all { it.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) })
             "aiIdleMinutes" -> value in setOf("1","5","15","30")
             "aiModelId" -> dev.tessiv.security.ai.ModelCatalog.byId(value)!=null
-            "onboarded","reducedMotion","notifyApplications","notifyChanges","quietHours","aiEnabled","blockKnownThreats" -> value in setOf("true","false")
+            "onboarded","reducedMotion","notifyApplications","notifyChanges","quietHours","aiEnabled","blockKnownThreats","zcTwoG","zcMessaging","zcLinks" -> value in setOf("true","false")
             else -> false
         })
         db.setSetting(key,value)
@@ -119,6 +119,7 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
                     target=="developer" -> Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
                     target=="network" -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
                     target=="update" -> Intent("android.settings.SYSTEM_UPDATE_SETTINGS")
+                    target=="mobile_network" -> Intent(Settings.ACTION_NETWORK_OPERATOR_SETTINGS)
                     target=="lock" -> Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)
                     target=="accessibility" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                     target=="overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
@@ -155,7 +156,7 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
         val label=if(type=="app") try { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(value,0)).toString() } catch(_: Exception) { value } else value
         db.setRule("$type:$value",enabled,JSONObject().put("target","$type:$value").put("type",type).put("value",value).put("label",label).put("created",System.currentTimeMillis()))
         NetworkMonitor.loadRules(context)
-        db.event("network","neutral",if(enabled) "DNS rule added" else "DNS rule removed",if(type=="app") "Lookups from $label ${if(enabled) "are now refused" else "are allowed again"}. Connections to hard-coded addresses are not affected." else "$value and its subdomains ${if(enabled) "are now refused" else "are allowed again"}.")
+        db.event("network","neutral",if(type=="app") (if(enabled) "App blocked from websites" else "App unblocked from websites") else (if(enabled) "Website blocked" else "Website unblocked"),if(type=="app") "$label ${if(enabled) "can no longer reach websites while website watch is on. Some apps can still get through; the internet blocker stops them completely." else "can reach websites again."}" else "$value and its sub-sites ${if(enabled) "are now blocked while website watch is on" else "are no longer blocked"}.")
         null
     }
     /** Waits for a VPN service to reach a state; Android shares one VPN slot between the blocker and the DNS monitor. */
@@ -186,7 +187,7 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
         if(plan.error!=null) return JSONObject().put("result","invalid").put("message",plan.error).toString()
         if(NetworkMonitor.running) {
             db.setSetting("dnsResumeAfterBlocker","true")
-            DnsVpnService.stop(context,"Paused while the internet blocker runs. It resumes when you stop the blocker in Tessiv.")
+            DnsVpnService.stop(context,"Paused while the internet blocker runs. It starts again when you stop the blocker in Tessiv.")
             waitFor { !NetworkMonitor.running }
         }
         BlockerVpnService.start(context)
@@ -365,6 +366,14 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
         val uri=synchronized(this) { sharedImage.also { sharedImage=null } }
         if(uri==null) { promise.resolve(JSONObject().put("result","cancelled").toString()); return }
         run(promise) { ScamCheck.readImage(context,uri).toString() }
+    }
+    /** Facts for the zero-click checklist that only native code can read. */
+    override fun hardeningStatus(promise: Promise)=submit(fast,promise) {
+        val advanced=if(Build.VERSION.SDK_INT<36) "unsupported" else try {
+            val manager=context.getSystemService(android.security.advancedprotection.AdvancedProtectionManager::class.java)
+            when(manager?.isAdvancedProtectionEnabled) { true -> "on"; false -> "off"; null -> "unavailable" }
+        } catch(_: SecurityException) { "unavailable" } catch(_: Exception) { "unavailable" }
+        JSONObject().put("api",Build.VERSION.SDK_INT).put("advancedProtection",advanced).put("uptime",android.os.SystemClock.elapsedRealtime()).toString()
     }
     override fun indicatorStatus(promise: Promise)=submit(fast,promise) { dev.tessiv.security.threat.Indicators.status(context).toString() }
     override fun checkMessage(text: String, promise: Promise)=submit(fast,promise) {

@@ -143,7 +143,7 @@ export default function Network() {
             }}
           />
           <Label muted size={12}>
-            DNS MONITOR
+            WEBSITE WATCH
           </Label>
         </View>
         <Label size={28} weight="500">
@@ -151,18 +151,18 @@ export default function Network() {
         </Label>
         <Label muted size={14}>
           {running
-            ? `${status!.queries} lookups · ${status!.blocked} refused · ${status!.failed} failed since ${new Date(status!.startedAt).toLocaleTimeString()}`
-            : 'A local VPN that only routes DNS. Tessiv sees which hostnames apps look up and refuses those you block. All other traffic is untouched.'}
+            ? `${status!.queries} website requests · ${status!.blocked} blocked · ${status!.failed} failed since ${new Date(status!.startedAt).toLocaleTimeString()}`
+            : 'See which websites your apps try to reach, and block the ones you choose and known spyware servers. Your apps keep working normally. It uses Android\'s VPN feature, but nothing leaves your phone.'}
         </Label>
         {running ? (
           <Label muted size={12}>
             {status?.upstream
-              ? `Forwarding to your network's resolver: ${status.upstream}`
-              : 'No resolver found on the current network. Lookups will fail until one is available.'}
+              ? `Using your network's normal address book (${status.upstream}).`
+              : 'Your current network gave no address book, so websites may not load until it does.'}
           </Label>
         ) : null}
         <Button
-          title={busy ? 'Working…' : running ? 'Stop DNS monitor' : 'Start DNS monitor'}
+          title={busy ? 'Working…' : running ? 'Stop website watch' : 'Start website watch'}
           secondary={running}
           disabled={busy || !status}
           onPress={() => {
@@ -173,7 +173,7 @@ export default function Network() {
           }}
         />
       </Surface>
-      {notice ? <SecurityAlert title="Monitor not started" detail={notice} /> : null}
+      {notice ? <SecurityAlert title="Website watch did not start" detail={notice} /> : null}
       <Surface style={{ padding: 20, gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: blocker?.running ? colors.accent : colors.secondary }} />
@@ -183,32 +183,32 @@ export default function Network() {
         </View>
         <Label size={14}>
           {blocker?.running
-            ? `Blocking ${blocker.blocked.length} app${blocker.blocked.length === 1 ? '' : 's'}. The DNS monitor can't run meanwhile.`
-            : 'Switch off internet for the apps you choose. A separate mode from the DNS monitor.'}
+            ? `Blocking ${blocker.blocked.length} app${blocker.blocked.length === 1 ? '' : 's'}. Website watch can't run at the same time.`
+            : "Switch off internet for the apps you choose. It can't run at the same time as website watch."}
         </Label>
         <Button secondary title={blocker?.running ? 'Manage blocked apps' : 'Block internet for apps'} onPress={() => nav.navigate('Blocker')} />
       </Surface>
       {status?.lastError && !running ? (
-        <SecurityAlert title="Last start failed" detail={status.lastError} />
+        <SecurityAlert title="Website watch could not start last time" detail={status.lastError} />
       ) : null}
       {status?.privateDnsStrict ? (
         <SecurityAlert
-          title="Private DNS bypasses the monitor"
-          detail={`Private DNS is set to ${status.privateDnsStrict}. Android sends lookups straight to that provider over encrypted DNS, so the monitor sees nothing and can't enforce rules. Set Private DNS to Automatic or Off to use it.`}
+          title="A phone setting hides websites from Tessiv"
+          detail={`Your phone sends website names straight to ${status.privateDnsStrict} ("Private DNS"), so website watch sees nothing and can't block anything. To use website watch, set Private DNS to Automatic or Off in Settings.`}
         />
       ) : null}
       {running && status && status.recent.length >= 5 && status.recent.filter((q) => q.uid === 1051).length / status.recent.length > 0.8 ? (
         <SecurityAlert
           tone="neutral"
-          title="Apps can't be identified on this phone"
-          detail="Here Android's own DNS resolver makes lookups on apps' behalf, so they appear under the system resolver. Hostnames and rules still work; per-app rules cannot match these lookups."
+          title="This phone hides which app made each request"
+          detail="Android asks for websites on the apps' behalf here, so they show as Android. Website names and blocking still work, but blocking a whole app can't."
         />
       ) : null}
       {running && status && !status.attribution ? (
         <SecurityAlert
           tone="neutral"
-          title="App attribution unavailable"
-          detail="Android 10 or later is required to identify which app made a lookup."
+          title="Can't tell which app asked"
+          detail="Android 10 or newer is needed to see which app asked for a website."
         />
       ) : null}
 
@@ -239,9 +239,9 @@ export default function Network() {
       </Label>
 
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        <Chip label="Lookups" selected={tab === 'lookups'} onPress={() => switchTab('lookups')} />
+        <Chip label="Websites" selected={tab === 'lookups'} onPress={() => switchTab('lookups')} />
         <Chip label="Data by app" selected={tab === 'usage'} onPress={() => switchTab('usage')} />
-        <Chip label={`Rules · ${status?.rules.length ?? 0}`} selected={tab === 'rules'} onPress={() => switchTab('rules')} />
+        <Chip label={`Blocked · ${status?.rules.length ?? 0}`} selected={tab === 'rules'} onPress={() => switchTab('rules')} />
       </View>
 
       {tab === 'lookups' ? (
@@ -263,7 +263,7 @@ export default function Network() {
                       size={12}
                       style={{ color: q.action === 'blocked' ? colors.warning : q.action === 'failed' ? colors.danger : colors.secondary }}
                     >
-                      {q.action === 'blocked' ? 'Refused' : q.action === 'failed' ? 'Failed' : q.type}
+                      {q.action === 'blocked' ? 'Blocked' : q.action === 'failed' ? "Didn't load" : ''}
                     </Label>
                   </View>
                   <Label muted size={12}>
@@ -274,18 +274,18 @@ export default function Network() {
             </Surface>
           ) : (
             <EmptyState
-              title={running ? 'Waiting for lookups' : 'No live lookups'}
-              detail={running ? 'Lookups appear here as apps make them. Cached answers are not looked up again.' : 'Start the DNS monitor to see which hostnames apps look up.'}
+              title={running ? 'Waiting for website requests' : 'Website watch is off'}
+              detail={running ? 'Websites show here as apps ask for them. Ones the phone remembers are not asked for again.' : 'Start website watch to see which websites your apps try to reach.'}
             />
           )}
-          <SectionHeader title="Most looked-up hostnames" detail="From retained history across all apps." />
+          <SectionHeader title="Most requested websites" detail="From the history kept on this phone, all apps together." />
           {topDomains.length ? (
             <Surface>
               {topDomains.map((d) => (
                 <SettingsRow
                   key={d.domain}
                   title={d.domain}
-                  detail={`${d.apps.size} app${d.apps.size === 1 ? '' : 's'}${d.blocked ? ` · ${d.blocked} refused` : ''}`}
+                  detail={`${d.apps.size} app${d.apps.size === 1 ? '' : 's'}${d.blocked ? ` · ${d.blocked} blocked` : ''}`}
                   value={`${d.queries}`}
                 />
               ))}
@@ -312,14 +312,14 @@ export default function Network() {
             ))}
           </View>
           {!usage ? (
-            <Label muted>Loading Android's data usage records…</Label>
+            <Label muted>Reading Android's data records…</Label>
           ) : !usage.available ? (
             <EmptyState
-              title="Usage access needed"
-              detail="Android keeps per-app data totals. Allow Tessiv in Usage access to read them. Nothing leaves your device."
+              title="Tessiv needs permission to see data use"
+              detail="Android counts how much data each app uses. Allow Tessiv under Usage access to show it here. Nothing leaves your phone."
               action={
                 <Button
-                  title="Open Usage access settings"
+                  title="Open Usage access"
                   onPress={() => {
                     void act(() => NativeSecurity.openSettings('usage'));
                   }}
@@ -338,12 +338,12 @@ export default function Network() {
               ))}
             </Surface>
           ) : (
-            <EmptyState title="No data recorded" detail="Android has no per-app usage for this period yet." />
+            <EmptyState title="No data use yet" detail="Android hasn't recorded data use by app for this period." />
           )}
           {usage?.available ? (
             <Label muted size={12}>
-              Android records usage in two-hour blocks, so totals can lag behind
-              live traffic.
+              Android adds up data use every two hours, so these totals can be a
+              little behind.
               {usage.unavailableTypes.length ? ` Unavailable: ${usage.unavailableTypes.join(', ')}.` : ''}
             </Label>
           ) : null}
@@ -353,13 +353,13 @@ export default function Network() {
       {tab === 'rules' ? (
         <View style={{ gap: 12 }}>
           <Label muted size={13}>
-            Refused lookups get a "no such domain" answer. A domain rule also
-            covers its subdomains. Rules apply while the monitor runs.
+            Blocked websites simply won't load. Blocking a website also blocks
+            its sub-sites. Blocking works while website watch is on.
           </Label>
           <Surface>
             <SettingsRow
-              title="Refuse known stalkerware servers"
-              detail="Domains listed in Tessiv's signed indicator pack. Lookups are refused and noted in Activity."
+              title="Block known spyware servers"
+              detail="Servers that known stalkerware and advanced spyware report to, from Tessiv's checked list. Blocks are noted in Activity."
               switchValue={data.settings.blockKnownThreats !== 'false'}
               onSwitch={(v) => void setting('blockKnownThreats', v ? 'true' : 'false')}
             />
@@ -373,7 +373,7 @@ export default function Network() {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
-              accessibilityLabel="Domain to refuse"
+              accessibilityLabel="Website to block"
               style={{
                 flex: 1,
                 minHeight: 48,
@@ -387,7 +387,7 @@ export default function Network() {
             />
             <View style={{ width: 96 }}>
               <Button
-                title="Refuse"
+                title="Block"
                 disabled={!domain.trim()}
                 onPress={() => {
                   void rule(`domain:${domain.trim()}`, true).then(() => setDomain(''));
@@ -401,24 +401,24 @@ export default function Network() {
                 <SettingsRow
                   key={r.target}
                   title={r.type === 'app' ? r.label : r.value}
-                  detail={r.type === 'app' ? 'All lookups from this app' : 'Domain and subdomains'}
+                  detail={r.type === 'app' ? 'Every website this app asks for' : 'This website and its sub-sites'}
                   value="Remove"
                   onPress={() => void rule(r.target, false)}
                 />
               ))}
             </Surface>
           ) : (
-            <EmptyState title="No rules" detail="Add a domain above, or tap a lookup to refuse it." />
+            <EmptyState title="Nothing blocked yet" detail="Type a website above, or tap a website in the list to block it." />
           )}
         </View>
       ) : null}
 
       <SectionHeader title="What this covers" />
       <Label muted size={13}>
-        The monitor covers lookups made through Android's resolver. Apps with
-        their own encrypted DNS (DNS over HTTPS), and connections to hard-coded
-        addresses, bypass it. Tessiv reads hostnames only, never packet contents,
-        and never intercepts encrypted connections.
+        Website watch sees the website names apps ask Android for. Some apps
+        look websites up in their own private way, and those slip past it.
+        Tessiv sees only website names, never what you read, type or send, and
+        never opens your private connections.
       </Label>
       <Button
         secondary
@@ -431,7 +431,7 @@ export default function Network() {
       <ConfirmationSheet
         visible={confirmStart === 'blocker'}
         title="Stop the internet blocker?"
-        detail="Android allows one VPN at a time. Starting the DNS monitor turns the internet blocker off, so blocked apps can use the internet again."
+        detail="Only one of them can run at a time. Starting website watch turns the internet blocker off, so blocked apps can use the internet again."
         confirmTitle="Stop blocking and start"
         onClose={() => setConfirmStart(null)}
         onConfirm={() => void start()}
@@ -439,7 +439,7 @@ export default function Network() {
       <ConfirmationSheet
         visible={confirmStart === 'vpn'}
         title="Replace the active VPN?"
-        detail="Another app's VPN is running. Android allows one VPN at a time, so starting the DNS monitor will disconnect it."
+        detail="Another app's VPN is running. Android allows one at a time, so starting website watch will switch it off."
         confirmTitle="Disconnect it and start"
         onClose={() => setConfirmStart(null)}
         onConfirm={() => void start()}
@@ -449,10 +449,10 @@ export default function Network() {
         title={query?.domain ?? ''}
         detail={
           query
-            ? `${query.app} · ${query.type} · ${new Date(query.time).toLocaleString()}${query.addresses.length ? `\nAnswered: ${query.addresses.join(', ')}` : ''}${query.rule ? `\nRefused by rule ${query.rule}` : ''}`
+            ? `${query.app} · ${new Date(query.time).toLocaleString()}${query.addresses.length ? `\nReached: ${query.addresses.join(', ')}` : ''}${query.rule ? `\n${query.rule.startsWith('threat:') ? `Blocked as a server of ${query.rule.slice(7)}` : 'Blocked by you'}` : ''}`
             : ''
         }
-        confirmTitle={domainRule ? `Allow ${domainRule.value} again` : 'Refuse this domain'}
+        confirmTitle={domainRule ? `Unblock ${domainRule.value}` : 'Block this website'}
         onClose={() => setQuery(null)}
         onConfirm={() => {
           if (query) void rule(domainRule ? domainRule.target : `domain:${query.domain}`, !domainRule);
@@ -462,7 +462,7 @@ export default function Network() {
         {query?.packageName ? (
           <Button
             secondary
-            title={appRule ? `Allow lookups from ${query.app}` : `Refuse all lookups from ${query.app}`}
+            title={appRule ? `Unblock ${query.app}` : `Block every website for ${query.app}`}
             onPress={() => {
               void rule(`app:${query.packageName}`, !appRule);
               setQuery(null);

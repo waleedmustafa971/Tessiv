@@ -36,6 +36,7 @@ import AskTessiv from './src/screens/AskTessiv';
 import ScamCheck from './src/screens/ScamCheck';
 import Blocker from './src/screens/Blocker';
 import SpywareCheck from './src/screens/SpywareCheck';
+import ZeroClick from './src/screens/ZeroClick';
 import NativeSecurity from './specs/NativeSecurity';
 const Tabs = createBottomTabNavigator();
 const Stack = createNativeStackNavigator<Routes>();
@@ -61,10 +62,10 @@ function TabScreens() {
       })}
     >
       <Tabs.Screen name="Home" component={Home} />
-      <Tabs.Screen name="Network" component={Network} />
-      <Tabs.Screen name="Applications" component={Applications} />
+      <Tabs.Screen name="Network" component={Network} options={{ title: 'Internet' }} />
+      <Tabs.Screen name="Applications" component={Applications} options={{ title: 'Apps' }} />
       <Tabs.Screen name="Privacy" component={Privacy} />
-      <Tabs.Screen name="Activity" component={Activity} />
+      <Tabs.Screen name="Activity" component={Activity} options={{ title: 'History' }} />
     </Tabs.Navigator>
   );
 }
@@ -182,7 +183,7 @@ function Application() {
           <Stack.Screen
             name="AppDetails"
             component={AppDetails}
-            options={{ title: 'Application details' }}
+            options={{ title: 'App details' }}
           />
           <Stack.Screen
             name="Storage"
@@ -192,17 +193,17 @@ function Application() {
           <Stack.Screen
             name="EventDetails"
             component={EventDetails}
-            options={{ title: 'Activity details' }}
+            options={{ title: 'History entry' }}
           />
           <Stack.Screen
             name="DeviceCheck"
             component={DeviceCheck}
-            options={{ title: 'Device check' }}
+            options={{ title: 'Phone settings check' }}
           />
           <Stack.Screen
             name="CacheCleaner"
             component={CacheCleaner}
-            options={{ title: 'Clean cache' }}
+            options={{ title: 'Free up space' }}
           />
           <Stack.Screen
             name="AiAnalyst"
@@ -213,6 +214,11 @@ function Application() {
             name="AskTessiv"
             component={AskTessiv}
             options={{ title: 'Ask Tessiv' }}
+          />
+          <Stack.Screen
+            name="ZeroClick"
+            component={ZeroClick}
+            options={{ title: 'Zero-click protection' }}
           />
           <Stack.Screen
             name="SpywareCheck"

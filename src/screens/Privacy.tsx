@@ -52,7 +52,7 @@ export default function Privacy() {
             </Label>
             <SectionHeader
               title="Who can access what"
-              detail="Permissions and special access, as granted when you last scanned."
+              detail="Which apps can use your camera, microphone, location and other sensitive parts of your phone, as of the last check."
             />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {ACCESS_TYPES.map((t) => {
@@ -91,9 +91,9 @@ export default function Privacy() {
             />
             {type.kind === 'permission' ? (
               <Label muted size={12}>
-                Android shows recent camera and microphone use in its Privacy
-                dashboard. Tessiv can't read those events and never records
-                audio or video.
+                Android's own Privacy dashboard shows when apps recently used
+                the camera or microphone. Tessiv can't see that, and never
+                records sound or video.
               </Label>
             ) : null}
           </View>
@@ -126,15 +126,15 @@ export default function Privacy() {
           <EmptyState
             title={
               !data.settings.lastScan
-                ? 'Audit applications first'
+                ? 'Check your apps first'
                 : needsRescan
-                  ? 'Rescan to read special access'
+                  ? 'Check your apps again to see this'
                   : 'No app requests this'
             }
             detail={
               needsRescan
-                ? 'Your saved scan was made by an earlier version of Tessiv. Run Scan Applications on Home.'
-                : 'Only real scan results appear here. Android settings remain available.'
+                ? 'Your last check was made by an older Tessiv. Tap "Check my phone" on Home.'
+                : 'Only what Tessiv really found shows here.'
             }
           />
         }

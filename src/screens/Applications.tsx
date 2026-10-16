@@ -42,6 +42,11 @@ export default function Applications() {
         ),
     [data, query, filter, sort],
   );
+  // Plain names for the filter and sort choices.
+  const CHIP_WORDS: Record<string, string> = {
+    personal: 'My apps', all: 'All apps', review: 'Need a look', high: 'Check soon', informational: 'Good to know',
+    trusted: 'Trusted', name: 'A to Z', installed: 'Newest', updated: 'Recently updated', risk: 'Most important first',
+  };
   const selector = (
     values: string[],
     selected: string,
@@ -62,7 +67,7 @@ export default function Applications() {
             borderRadius: 7,
           }}
         >
-          <Label size={12}>{v[0].toUpperCase() + v.slice(1)}</Label>
+          <Label size={12}>{CHIP_WORDS[v] ?? v}</Label>
         </Pressable>
       ))}
     </View>
@@ -86,10 +91,10 @@ export default function Applications() {
             <Label size={32} weight="500">
               Applications
             </Label>
-            <Label muted>Explainable signals from real package metadata.</Label>
+            <Label muted>Every app on your phone, and what each one can do.</Label>
             <TextInput
               accessibilityLabel="Search applications"
-              placeholder="Search name or package"
+              placeholder="Search apps"
               placeholderTextColor={colors.secondary}
               value={query}
               onChangeText={setQuery}
@@ -105,15 +110,14 @@ export default function Applications() {
             {selector(['personal', 'all', 'review', 'high', 'informational', 'trusted'], filter, setFilter)}
             {selector(['name', 'installed', 'updated', 'risk'], sort, setSort)}
             <Button
-              title={scanning ? 'Scanning…' : 'Run application audit'}
+              title={scanning ? 'Checking apps…' : 'Check my apps'}
               disabled={scanning}
               onPress={() => {
                 void scan();
               }}
             />
             <Label muted size={12}>
-              {apps.length} shown · requested and granted permissions
-              distinguished
+              {apps.length} shown · "can ask for" and "allowed" are kept apart
             </Label>
           </View>
         }
@@ -137,12 +141,12 @@ export default function Applications() {
               title={
                 data.settings.lastScan
                   ? 'No matching applications'
-                  : 'Run your first audit'
+                  : 'Check your apps'
               }
               detail={
                 data.settings.lastScan
                   ? 'Change the search or filter to see more applications.'
-                  : 'The application list stays empty until PackageManager returns real device data.'
+                  : 'Your apps show here after the first check.'
               }
             />
           )

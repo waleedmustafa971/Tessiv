@@ -36,6 +36,10 @@ class SpywareRulesTest {
         assertTrue(summary.getInt("certificates") > 500)
         assertTrue(summary.getInt("domains") > 500)
         assertTrue(summary.getInt("officialApps") >= 7)
+        assertTrue(summary.getInt("advanced") >= 10)
+        // Advanced-spyware infrastructure is refused too (Predator, listed by MVT).
+        assertEquals("mercenary", bundled.byDomain("02s.co")?.type)
+        assertNull(bundled.byDomain("google.com"))
         assertEquals("TheTruthSpy", bundled.byPackage("com.thetruth")?.name)
         assertEquals("TheTruthSpy", bundled.byCertificate("31A6ECECD97CF39BC4126B8745CD94A7C30BF81C")?.name)
         // Subdomains of a listed domain match; parents and unrelated sites do not.

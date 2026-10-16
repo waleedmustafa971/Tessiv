@@ -85,19 +85,19 @@ export default function SpywareCheck() {
       <SectionHeader title="What Tessiv checks" />
       <Label muted size={13}>
         {pack?.verified
-          ? `${pack.stalkerware} stalkerware and ${pack.watchware} monitoring-app families: ${pack.packages} package names, ${pack.certificates} signing keys and ${pack.samples} known app files. Official signatures for ${pack.officialApps} widely used apps, so fake or modified copies stand out. Plus apps that hide their icon while holding accessibility, notification or device-admin access, and apps named like system parts that are not.`
+          ? `${pack.stalkerware} kinds of stalkerware, ${pack.advanced ?? 0} kinds of advanced spyware (such as Pegasus and Predator) and ${pack.watchware} monitoring apps, recognised by ${pack.packages} app IDs, ${pack.certificates} developer signatures and ${pack.samples} known app files. Real signatures of ${pack.officialApps} popular apps, so fake copies stand out. Plus apps that hide their icon while they can see your screen, read notifications or manage the phone, and apps pretending to be part of Android.`
           : pack
-            ? `${pack.error ?? 'The indicator pack is unavailable.'} Only the hidden-app checks run.`
-            : 'Reading the indicator pack…'}
+            ? `${pack.error ?? 'The spyware list is unavailable.'} Only the hidden-app checks run.`
+            : 'Reading the spyware list…'}
       </Label>
       {pack?.verified && source ? (
         <Label muted size={12}>
-          Indicator pack {pack.version}, signature verified. Stalkerware data from{' '}
+          Spyware list {pack.version}, checked for tampering. Stalkerware data from{' '}
           <Label size={12} style={{ color: colors.accent }}>
             {source.name}
           </Label>{' '}
-          ({source.license}), converted for Tessiv. The DNS monitor also refuses {pack.domains} known stalkerware domains
-          unless you turn that off in Network rules.
+          ({source.license}); advanced spyware data from Amnesty International and the MVT project. Website watch also blocks
+          {' '}{pack.domains} known spyware servers unless you turn that off in the Internet tab.
         </Label>
       ) : null}
       <Label muted size={12}>

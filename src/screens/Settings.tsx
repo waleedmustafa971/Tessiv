@@ -39,16 +39,16 @@ export default function Settings() {
   }
   return (
     <Page>
-      <SectionHeader title="Monitoring" />
+      <SectionHeader title="Watching your phone" />
       <Surface>
         <SettingsRow
-          title="DNS monitor"
-          detail="Start, stop and manage rules on the Network tab."
+          title="Website watch"
+          detail="Turn it on and choose what to block in the Internet tab."
           onPress={() => nav.navigate('Main', { screen: 'Network' } as never)}
         />
         <SettingsRow
-          title="Background watch"
-          detail="Periodically compares apps, permissions, special access and device checks, and records what changed. Android and HyperOS decide exact timing and may delay checks to save battery."
+          title="Automatic checks"
+          detail="Tessiv checks your apps and settings by itself now and then, and notes what changed. Android decides the exact time and may wait to save battery."
           value={watch === 'off' ? 'Off' : `Every ${watch}h`}
         />
         <View style={{ flexDirection: 'row', gap: 8, padding: 16, flexWrap: 'wrap' }}>
@@ -90,22 +90,22 @@ export default function Settings() {
           onPress={() => nav.navigate('AiAnalyst')}
         />
         {data.settings.aiEnabled === 'true' ? (
-          <SettingsRow title="Ask Tessiv" detail="Chat about your device's findings" onPress={() => nav.navigate('AskTessiv')} />
+          <SettingsRow title="Ask Tessiv" detail="Ask questions about your phone in plain words" onPress={() => nav.navigate('AskTessiv')} />
         ) : null}
       </Surface>
       <SectionHeader title="Notifications" />
       <Surface>
         <SettingsRow
-          title="Application review"
-          detail="One coalesced notification after a scan with review findings."
+          title="Apps to look at"
+          detail="One message after a check finds apps worth a look."
           switchValue={data.settings.notifyApplications === 'true'}
           onSwitch={(value) => {
             void act(() => notifications(value));
           }}
         />
         <SettingsRow
-          title="Observed changes"
-          detail="One coalesced notification when a background check finds new apps, access changes or device setting changes. Routine app updates stay silent."
+          title="Changes on your phone"
+          detail="One message when an automatic check finds new apps or changed permissions or settings. Normal app updates stay quiet."
           switchValue={data.settings.notifyChanges === 'true'}
           onSwitch={(value) => {
             void act(() => notifications(value, 'notifyChanges'));
@@ -113,7 +113,7 @@ export default function Settings() {
         />
         <SettingsRow
           title="Quiet hours"
-          detail="Suppress scan alerts from 22:00 to 07:00, local device time."
+          detail="No messages from 22:00 to 07:00."
           switchValue={data.settings.quietHours === 'true'}
           onSwitch={(v) => set('quietHours', String(v))}
         />
@@ -127,7 +127,7 @@ export default function Settings() {
       <Surface>
         <SettingsRow title="Processing" value="Local only" />
         <SettingsRow
-          title="Event retention"
+          title="Keep history for"
           value={`${data.settings.retention ?? '30'} days`}
         />
         <View
@@ -154,29 +154,26 @@ export default function Settings() {
           detail="Change trust in application details."
         />
         <SettingsRow
-          title="Clear event and DNS history"
+          title="Clear history"
           onPress={() => setClear(true)}
         />
       </Surface>
       <SectionHeader title="Security" />
       <Surface>
         <SettingsRow
-          title="Scan preferences"
-          detail="All visible packages; personal-app filter is available in Applications."
+          title="Spyware list"
+          value="Built in"
+          detail="Known spyware, fake-app and spy-server lists come with the app and are checked for tampering. They update with the app; nothing is downloaded."
+          onPress={() => nav.navigate('SpywareCheck')}
         />
         <SettingsRow
-          title="Threat signatures"
-          value="0 installed"
-          detail="Version 1 schema. No fictitious signatures or automatic downloads."
+          title="Blocked websites"
+          detail="Choose websites or apps to block in the Internet tab. Blocking works while website watch is on."
         />
         <SettingsRow
-          title="DNS rules"
-          detail="Refuse lookups for domains or whole apps while the DNS monitor runs. Manage them on the Network tab."
-        />
-        <SettingsRow
-          title="Connection firewall"
-          detail="Blocking by IP address or connection requires a full forwarding engine, which is not built yet."
-          value="Unavailable"
+          title="Full firewall"
+          detail="Blocking single connections is not built yet. You can already switch off internet for whole apps."
+          value="Coming later"
         />
       </Surface>
       <SectionHeader title="Appearance" />
@@ -197,20 +194,16 @@ export default function Settings() {
         ))}
         <SettingsRow
           title="Reduced motion"
-          detail="System accessibility preference is always respected."
+          detail="Fewer animations. Your phone's own setting is always followed."
           switchValue={data.settings.reducedMotion === 'true'}
           onSwitch={(v) => set('reducedMotion', String(v))}
         />
       </Surface>
-      <SectionHeader title="Advanced" />
+      <SectionHeader title="About this phone" />
       <Surface>
         <SettingsRow
-          title="Native module"
-          value={caps ? 'Connected' : 'Unavailable'}
-        />
-        <SettingsRow
-          title="Capability level"
-          value={caps?.mode ?? 'Unavailable'}
+          title="Tessiv engine"
+          value={caps ? 'Working' : 'Not working'}
         />
         <SettingsRow
           title="Device"
@@ -220,16 +213,10 @@ export default function Settings() {
               : 'Not detected'
           }
         />
+
         <SettingsRow
-          title="VPN mode"
-          detail="DNS-only: just Tessiv's private resolver address is routed through the VPN."
-        />
-        {Object.entries(caps?.advanced ?? {}).map(([mode, state]) => (
-          <SettingsRow key={mode} title={mode} detail={state} />
-        ))}
-        <SettingsRow
-          title="Export diagnostics"
-          detail="Save device/build capability metadata through Android. No app inventory or event logs."
+          title="Save a support file"
+          detail="Saves basic facts about this phone and Tessiv for troubleshooting. No list of your apps and no history."
           onPress={() => {
             void act(() => NativeSecurity.exportDiagnostics());
           }}
@@ -256,7 +243,7 @@ export default function Settings() {
       <ConfirmationSheet
         visible={clear}
         title="Clear local history?"
-        detail="Removes retained events, network connections and traffic samples. Application audits, preferences and trusted classifications remain."
+        detail="Deletes the history and the list of websites. Your app list, settings and trusted apps stay."
         busy={clearing}
         confirmTitle="Clear history"
         onClose={() => setClear(false)}
@@ -296,6 +283,8 @@ export function Licenses() {
         ['Tesseract OCR / Tesseract4Android', 'Apache 2.0 · Tesseract contributors, Adaptech; with Leptonica, libjpeg-turbo and libpng'],
         ['Public Suffix List', 'MPL 2.0 · Mozilla Foundation and contributors'],
         ['Echap stalkerware indicators', 'CC BY 4.0 · Echap and contributors · converted for Tessiv'],
+        ['MVT indicators (advanced spyware)', 'MIT · MVT project'],
+        ['Amnesty International investigations', 'CC BY 2.0 · Amnesty International Security Lab · converted for Tessiv'],
       ].map(([title, detail]) => (
         <View key={title} style={{ paddingVertical: 10 }}>
           <Label weight="500">{title}</Label>

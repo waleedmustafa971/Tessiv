@@ -480,3 +480,43 @@ This follows the external security review (see `FRONTIER_ROADMAP.md`, "Revised o
 - **Final build:** installed on the phone, 94,301,007 bytes, SHA-256 `916fc8672f9a47a5a9db6729300ea06c5eaeb54de03385f6eb0bc89205109eb1`. It is not yet published on the website.
 - **Not tested:** a real stalkerware or repackaged app on the phone (deliberately not installed), and other manufacturers' preinstalled apps, which may need more "Worth a look" tuning.
 - **Build trap:** React Native's bundling task ignores `.cjs` files, so a change only to `src/core/security.cjs` leaves an old bundle in the APK. Add `:app:createBundleStandaloneJsAndAssets --rerun` to the Gradle command when that happens.
+
+## 0.5.0: plain language, visual dashboard, zero-click protection - 2026-10-16
+
+The user asked for an app non-technical people can understand, a more visual dashboard, and a "zero day / zero click prevention" feature. The app is now version 0.5.0 (versionCode 5).
+
+- **Zero-click protection:** a new screen plus a Home tile and dashboard area. It is framed honestly: no app can stop every zero-click attack, but each step makes the phone a much harder target. Checklist items use real data where Android allows it:
+  - **Security update age**, from the phone check; an update over a year old is flagged plainly.
+  - **Weekly restart**, from uptime.
+  - **Android 16 Advanced Protection**, via `AdvancedProtectionManager` with the new `QUERY_ADVANCED_PROTECTION_MODE` permission. On older Android it shows "not on this phone"; if access is refused, the user checks it themselves.
+  - **Known spyware servers blocked**: website watch on, plus the blocking setting.
+  - **No known spyware**, and how many apps may install other apps.
+  - **Screen lock.**
+  - **"Turn off 2G" and "stop automatic downloads in chat apps"**: check-yourself steps the user confirms, because apps cannot read these settings.
+- **Advanced spyware indicators:** the signed pack now also carries 18 collections indexed by MVT, covering Pegasus, Predator, Candiru, Cellebrite, RCS Lab, QuaDream and others.
+  - Sources: MVT indicators (MIT, commit b22ddf0) and Amnesty Tech investigations (CC BY 2.0, commit 3d8f248).
+  - That adds about 4,900 server domains, a few Android app IDs and 233 more known app files.
+  - A never-block list drops shared-service domains (Google, Apple, Microsoft, Meta, CDNs, and so on); 6 were dropped.
+  - Rebuild: `py scripts/build-indicators.py <Echap commit> <mvt commit> <amnesty commit>`, then `node scripts/sign-indicators.mjs`.
+  - Website watch blocks these servers and logs "Contact with a known advanced-spyware server" as urgent. Findings name the source.
+- **Dashboard:**
+  - A segmented status ring over five areas (apps, spyware, phone settings, zero-click, internet), each tappable, with a plain headline. There is no score, and "All clear for now" adds "not a guarantee".
+  - Six action tiles, four round gauges (memory, storage, battery, heat) and a coloured bar of apps by attention level.
+  - "Check my phone" runs the app check and the phone check together.
+  - New components: `StatusRing`, `Gauge`, `Tile`, plus icons.
+- **Plain language across the app:**
+  - DNS monitor → "Website watch", lookups → "website requests".
+  - Tabs: Internet, Apps, History.
+  - Priorities: Act now / Check soon / Worth a look / Good to know / Nothing found.
+  - Access types renamed (for example "Draw over other apps", "Control the screen").
+  - Phone-check titles and explanations rewritten (for example "Genuine phone software", "Computer control over USB").
+  - App findings, history entries, notifications, onboarding (which still said network monitoring was unavailable), Settings (which still showed "0 threat signatures"), the free-up-space screen and the spyware screen.
+  - The AI's event summary accepts both old and new history titles.
+- **Tests:** TypeScript passes, 20 Node tests (new: dashboard areas, zero-click checklist), 21 UI tests (new: zero-click) and 72 Kotlin JVM tests (pack now includes advanced spyware).
+- **On the Android 10 phone:**
+  - The dashboard showed "3 things to check" from real data.
+  - Zero-click showed 3 of 7 steps done: security update 2021-06-01 (to do), on for 4 days (done), Advanced Protection not on this phone.
+- **Final build:** 94,364,955 bytes, SHA-256 `6e3322688433b8fb873a19487d51670592f591366dd729e0fd8808f32b35dfef`, installed on the phone. Not yet on the website.
+- **Not verified:**
+  - Advanced Protection on a real Android 16 device: the permission's protection level is not documented, so a refusal is handled as "check yourself".
+  - The new wording with real non-technical users.

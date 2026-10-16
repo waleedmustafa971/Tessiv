@@ -141,6 +141,11 @@ An outside security reviewer read the Tessiv Security Brief. With the user's agr
    - the complete lifecycle test matrix before calling it a firewall.
 6. **Live scam alerts (opt-in notification listener):** a quiet mode and false-positive feedback, documented truncation of notification previews, and a Play declaration.
 
+**Added at the user's request (0.5.0):**
+- A zero-click protection checklist, with real data where Android allows and honest "check yourself" steps where it doesn't.
+- Advanced-spyware indicators (MVT and Amnesty) in the signed pack.
+- Plain language throughout and a visual dashboard. See `PROGRESS.md`.
+
 **Review claims that were corrected:**
 - Android "intrusion logging" belongs to Android 16 Advanced Protection and is not readable by other apps.
 - Other apps' live camera and microphone state is not available to normal apps.

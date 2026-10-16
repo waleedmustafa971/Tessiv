@@ -14,7 +14,7 @@ class SecurityEngineTest {
  @Test fun scanChangesRespectBaselineAndDoNotInventUninstalls() {
   val a=org.json.JSONObject("""{"packageName":"test.app","name":"Fixture","lastUpdate":1,"version":"1","permissions":[],"certificates":[]}""")
   assertTrue(ScanChanges.compare(org.json.JSONArray(),org.json.JSONArray().put(a),false).isEmpty())
-  assertEquals("Application first observed",ScanChanges.compare(org.json.JSONArray(),org.json.JSONArray().put(a),true).single().title)
+  assertEquals("New app noticed",ScanChanges.compare(org.json.JSONArray(),org.json.JSONArray().put(a),true).single().title)
   assertTrue(ScanChanges.compare(org.json.JSONArray().put(a),org.json.JSONArray(),true).isEmpty())
   assertTrue(ScanChanges.compare(org.json.JSONArray().put(a),org.json.JSONArray().put(a),true).isEmpty())
  }
@@ -23,15 +23,15 @@ class SecurityEngineTest {
   val after=org.json.JSONObject(before.toString()).put("accessibilityEnabled",true).put("permissions",org.json.JSONArray("""[{"name":"android.permission.RECORD_AUDIO","granted":true}]"""))
   val events=ScanChanges.compare(org.json.JSONArray().put(before),org.json.JSONArray().put(after),true)
   assertEquals(2,events.size);assertTrue(events.all{it.category=="privacy"})
-  assertTrue(events.first().detail.contains("requested, not granted → granted"))
-  assertTrue(events.all{it.detail.contains("between audits")})
+  assertTrue(events.first().detail.contains("Record audio: asked for, not allowed → allowed"))
+  assertTrue(events.all{it.detail.contains("between checks")})
   val legacy=org.json.JSONObject(before.toString());legacy.remove("accessibilityEnabled")
   assertTrue(ScanChanges.compare(org.json.JSONArray().put(legacy),org.json.JSONArray().put(before),true).isEmpty())
  }
  @Test fun riskExplanationsRemainHeuristic() {
   val findings=RiskRules.evaluate(setOf("android.permission.RECORD_AUDIO","android.permission.READ_CONTACTS"),"com.android.vending",false,false,false)
   assertEquals(1,findings.size);assertEquals("audio_contacts",findings[0].id)
-  assertTrue(findings[0].explanation.contains("microphone"));assertTrue(findings[0].recommendation.contains("does not establish malware"))
+  assertTrue(findings[0].explanation.contains("microphone"));assertTrue(findings[0].recommendation.contains("does not mean the app is harmful"))
  }
  @Test fun unknownInstallerIsUnknownInsteadOfAccusingSideloading() {
   val findings=RiskRules.evaluate(emptySet(),null,false,false,false)

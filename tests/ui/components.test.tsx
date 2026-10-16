@@ -36,11 +36,11 @@ describe('real UI components with test-only native fixtures', () => {
     });
     const text = JSON.stringify(tree!.toJSON());
     expect(text).toContain('Off');
-    expect(text).toContain('bypass');
-    expect(text).toContain('never intercepts encrypted connections');
+    expect(text).toContain('slip past it');
+    expect(text).toContain('never opens your private connections');
     const start = tree!.root
       .findAllByType(Button)
-      .find((b) => b.props.title === 'Start DNS monitor')!;
+      .find((b) => b.props.title === 'Start website watch')!;
     await act(async () => {
       start.props.onPress();
     });
@@ -65,7 +65,7 @@ describe('real UI components with test-only native fixtures', () => {
     });
     const start = tree!.root
       .findAllByType(Button)
-      .find((b) => b.props.title === 'Start DNS monitor')!;
+      .find((b) => b.props.title === 'Start website watch')!;
     await act(async () => {
       start.props.onPress();
     });
@@ -92,10 +92,11 @@ describe('real UI components with test-only native fixtures', () => {
       );
     });
     const text = JSON.stringify(tree!.toJSON());
-    expect(text).toContain('75% used');
-    expect(text).toContain('60% used');
+    expect(text).toContain('75%');
+    expect(text).toContain('60%');
     expect(text).toContain('Battery 33.5');
-    expect(text).toContain('Clean Cache');
+    expect(text).toContain('Free up space');
+    expect(text).toContain('Zero-click protection');
     await act(async () => {
       tree!.unmount();
     });
@@ -325,10 +326,12 @@ describe('real UI components with test-only native fixtures', () => {
         </SecurityProvider>,
       );
     });
-    expect(tree!.root.findByType(SecurityStatusCard).props.title).toBe(
-      'Monitoring Disabled',
-    );
-    expect(JSON.stringify(tree!.toJSON())).toContain('Applications analyzed');
+    const text = JSON.stringify(tree!.toJSON());
+    // Before any check the dashboard asks to check, and never shows protection as on.
+    expect(text).toContain("Let's check your phone");
+    expect(text).toContain('Check my phone now');
+    expect(text).toContain('Watch is off');
+    expect(text).not.toContain('All clear');
     await act(async () => {
       tree!.unmount();
     });
@@ -502,7 +505,7 @@ describe('spyware check', () => {
     expect(json).toContain('Known stalkerware');
     expect(json).toContain('stalkerware_certificate explanation');
     expect(json).toContain('If you think someone is monitoring you');
-    expect(json).toContain('signature verified');
+    expect(json).toContain('checked for tampering');
     expect(json).toContain('CC BY 4.0');
     await act(async () => {
       tree.unmount();
@@ -517,6 +520,46 @@ describe('spyware check', () => {
     expect(json).not.toContain('If you think someone is monitoring you');
     await act(async () => {
       tree.unmount();
+    });
+  });
+});
+
+describe('zero-click protection', () => {
+  test('shows real facts, marks steps only the user can check, and never promises full protection', async () => {
+    const ZeroClick = require('../../src/screens/ZeroClick').default;
+    (NativeSecurity.snapshot as jest.Mock).mockImplementationOnce(async () =>
+      JSON.stringify({
+        apps: [],
+        events: [],
+        trusted: [],
+        settings: { onboarded: 'true', lastScan: '1' },
+        integrity: { time: 1, changes: 0, checks: [{ id: 'security_patch', status: 'review', value: '2024-03-05', title: '', detail: '', action: null }] },
+      }),
+    );
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SecurityProvider>
+          <ZeroClick />
+        </SecurityProvider>,
+      );
+    });
+    const json = JSON.stringify(tree!.toJSON());
+    expect(json).toContain('Make zero-click attacks harder');
+    expect(json).toContain('over a year old');
+    expect(json).toContain('No app can stop every one');
+    expect(json).toContain('2024-03-05');
+    expect(json).toContain('On for 10 days');
+    expect(json).toContain('Needs Android 16 or newer');
+    expect(json).toContain('Check yourself');
+    expect(json).not.toMatch(/fully protected|guaranteed/i);
+    const confirm = tree!.root.findAllByType(Button).find((b) => b.props.title === 'I have done this')!;
+    await act(async () => {
+      confirm.props.onPress();
+    });
+    expect(NativeSecurity.setSetting).toHaveBeenCalledWith('zcMessaging', 'true');
+    await act(async () => {
+      tree!.unmount();
     });
   });
 });

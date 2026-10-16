@@ -39,7 +39,7 @@ export default function Activity() {
             <Label size={32} weight="500">
               Activity
             </Label>
-            <Label muted>Observed actions, stored only on your device.</Label>
+            <Label muted>What Tessiv noticed and did, kept only on your phone.</Label>
             {data.settings.aiEnabled === 'true' ? (
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <View style={{ flex: 1 }}>
@@ -72,12 +72,12 @@ export default function Activity() {
                     borderRadius: 6,
                   }}
                 >
-                  <Label size={12}>{f[0].toUpperCase() + f.slice(1)}</Label>
+                  <Label size={12}>{({ all: 'All', critical: 'Urgent', warning: 'Worth a look', network: 'Internet', applications: 'Apps', privacy: 'Privacy', system: 'Phone' } as Record<string, string>)[f]}</Label>
                 </Pressable>
               ))}
             </View>
             <Label muted size={12}>
-              Showing up to 500 recent events. Retention is configurable in
+              Shows the 500 most recent entries. Choose how long to keep them in
               Settings.
             </Label>
           </View>
@@ -90,8 +90,8 @@ export default function Activity() {
         )}
         ListEmptyComponent={
           <EmptyState
-            title="Nothing recorded here"
-            detail="Events appear only when Tessiv performs an action or observes a supported change. Unavailable monitoring modes generate no fabricated events."
+            title="Nothing here yet"
+            detail="Entries appear when Tessiv does something or notices a change. Tessiv never makes entries up."
           />
         }
       />
@@ -113,21 +113,21 @@ export function EventDetails({
           <Label muted>{e.detail}</Label>
           <Surface>
             <SettingsRow
-              title="Observed at"
+              title="When"
               detail={new Date(e.time).toLocaleString()}
             />
-            <SettingsRow title="Category" value={e.category} />
-            <SettingsRow title="Severity" value={e.severity} />
+            <SettingsRow title="About" value={({ network: 'Internet', applications: 'Apps', privacy: 'Privacy', system: 'Phone' } as Record<string, string>)[e.category] ?? e.category} />
+            <SettingsRow title="How important" value={e.severity === 'danger' ? 'Urgent' : e.severity === 'warning' ? 'Worth a look' : 'For your information'} />
           </Surface>
           <Label muted size={12}>
-            This record describes an observation or action. Heuristic warnings
-            do not establish data theft or malware.
+            This describes something Tessiv noticed or did. A warning is a reason
+            to look, not proof that anything was stolen or that an app is harmful.
           </Label>
         </>
       ) : (
         <EmptyState
-          title="Event unavailable"
-          detail="This event may have expired or been cleared."
+          title="Entry not found"
+          detail="It may have been deleted or cleared."
         />
       )}
     </Page>

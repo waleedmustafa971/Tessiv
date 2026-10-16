@@ -21,18 +21,18 @@ const GROUPS: { title: string; detail: string; ids: string[] }[] = [
     ids: ['screen_lock', 'encryption', 'biometric'],
   },
   {
-    title: 'System integrity',
-    detail: 'Whether the operating system is the one your manufacturer signed, and how current it is.',
+    title: 'Genuine, up-to-date software',
+    detail: 'Whether your phone runs its maker\'s real software, and how recently it was updated.',
     ids: ['verified_boot', 'security_patch', 'patch_consistency', 'build', 'root', 'play_protect'],
   },
   {
-    title: 'Debugging access',
-    detail: 'Developer features that let a connected computer control the device.',
+    title: 'Computer control',
+    detail: 'Features for app makers that let a computer control the phone. Most people should keep them off.',
     ids: ['developer_options', 'usb_debugging', 'wireless_debugging'],
   },
   {
-    title: 'Network trust',
-    detail: 'Settings that decide who can see or redirect your traffic.',
+    title: 'Internet privacy',
+    detail: 'Settings that decide who can see or redirect your internet traffic.',
     ids: ['user_ca', 'proxy', 'vpn', 'private_dns'],
   },
 ];
@@ -99,7 +99,7 @@ export default function DeviceCheck() {
         <Label muted size={13}>
           {result
             ? `Checked ${new Date(result.time).toLocaleString()}`
-            : 'Reading device security settings…'}
+            : 'Reading your phone\'s security settings…'}
         </Label>
       </View>
       {result ? (
@@ -107,9 +107,9 @@ export default function DeviceCheck() {
           <View style={{ padding: 20, flexDirection: 'row', gap: 16 }}>
             {(
               [
-                ['review', 'To review'],
-                ['ok', 'As expected'],
-                ['unavailable', 'Unavailable'],
+                ['review', 'To improve'],
+                ['ok', 'Good'],
+                ['unavailable', 'Unknown'],
               ] as const
             ).map(([key, label]) => (
               <View key={key} style={{ flex: 1, gap: 4 }}>
@@ -147,29 +147,28 @@ export default function DeviceCheck() {
       })}
       <SectionHeader
         title="Apps that can install apps"
-        detail="Allowed to install other apps, outside of system components. Comes from your latest application scan."
+        detail="Downloaded apps that are allowed to install other apps, from your last app check."
       />
       <Surface>
         {data.apps.length === 0 ? (
-          <SettingsRow title="Run an application scan first" />
+          <SettingsRow title="Check your apps first" />
         ) : !data.apps.some((a) => Array.isArray(a.special)) ? (
           <SettingsRow
-            title="Rescan to read special access"
-            detail="Your saved scan was made by an earlier version of Tessiv."
+            title="Check your apps again to see this"
+            detail="Your last check was made by an older Tessiv."
           />
         ) : installers.length ? (
           installers.map((a) => (
             <SettingsRow key={a.packageName} title={a.name} detail={a.packageName} />
           ))
         ) : (
-          <SettingsRow title="None" detail="No user-installed app is allowed to install other apps." />
+          <SettingsRow title="None" detail="No downloaded app is allowed to install other apps." />
         )}
       </Surface>
       <Label muted size={12}>
-        Checks use public Android APIs and, for boot state, a hardware key
-        attestation verified against Google's published roots. Unavailable
-        means Android did not give a reliable answer, not that everything is
-        fine. No result here certifies the device as secure.
+        Tessiv asks Android and the phone's security chip. "Unknown" means
+        Android gave no reliable answer, not that everything is fine. Good
+        results here are reassuring but are not a guarantee.
       </Label>
     </Page>
   );
