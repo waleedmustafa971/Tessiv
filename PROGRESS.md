@@ -520,3 +520,14 @@ The user asked for an app non-technical people can understand, a more visual das
 - **Not verified:**
   - Advanced Protection on a real Android 16 device: the permission's protection level is not documented, so a refusal is handled as "check yourself".
   - The new wording with real non-technical users.
+
+## Website updated for 0.5.0 - 2026-10-16
+
+- **Page changes:** "New in 0.5.0" now covers the spyware and fake-app check, zero-click protection, and the simpler, more visual app. New feature entries #spyware-check and #zero-click have honest limits.
+- **Wording now matches the app:** Website watch; tabs Internet, Apps, History.
+- **FAQ fixes:** it no longer says the spyware database is empty, and a new question answers honestly that no app can stop every zero-click attack.
+- **Live at https://tessiv.vercel.app** (deployment `tessiv-9imtt7u30`):
+  - `release.json` reports 0.5.0, verified;
+  - `downloads/tessiv-0.5.0-pilot-arm64.apk` (94,364,955 bytes) is served as an attachment, and a full download matched SHA-256 `6e3322688433b8fb873a19487d51670592f591366dd729e0fd8808f32b35dfef`, the same build tested on the Android 10 phone;
+  - `.env.local`, `.vercel/project.json` and the old 0.3.0 APK URL return 404.
+  - At 390 px the new sections fit without overflow.
