@@ -37,7 +37,7 @@ export type AiStatus = {
     recommended: boolean;
   }[];
 };
-export type AiTask = 'explain' | 'why' | 'actions' | 'ask' | 'summary' | 'prioritize';
+export type AiTask = 'explain' | 'why' | 'actions' | 'ask' | 'summary' | 'prioritize' | 'scam';
 type AiEvent = { requestId: string; type: 'context' | 'status' | 'token' | 'error' | 'done'; text: string | null; data: unknown };
 
 /** Polls the native AI status. Cheap: no model loading happens here. */

@@ -291,6 +291,10 @@ export function Licenses() {
         ['AndroidX', 'Apache 2.0 · Android Open Source Project'],
         ['Kotlin', 'Apache 2.0 · JetBrains'],
         ['Hermes', 'MIT · Meta Platforms'],
+        ['LiteRT-LM', 'Apache 2.0 · The LiteRT-LM Authors'],
+        ['ZXing (QR codes)', 'Apache 2.0 · ZXing authors'],
+        ['Tesseract OCR / Tesseract4Android', 'Apache 2.0 · Tesseract contributors, Adaptech; with Leptonica, libjpeg-turbo and libpng'],
+        ['Public Suffix List', 'MPL 2.0 · Mozilla Foundation and contributors'],
       ].map(([title, detail]) => (
         <View key={title} style={{ paddingVertical: 10 }}>
           <Label weight="500">{title}</Label>

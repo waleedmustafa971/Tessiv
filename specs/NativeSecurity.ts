@@ -36,5 +36,13 @@ export interface Spec extends TurboModule {
   aiCancel(requestId: string): Promise<void>;
   autoCleanStatus(): Promise<string>;
   stopAutoClean(): Promise<void>;
+  checkMessage(text: string): Promise<string>;
+  takeSharedText(): Promise<string>;
+  blockerStatus(): Promise<string>;
+  setBlockedApps(packages: string): Promise<string>;
+  startBlocker(): Promise<string>;
+  stopBlocker(): Promise<string>;
+  reviewImage(): Promise<string>;
+  reviewSharedImage(): Promise<string>;
 }
 export default TurboModuleRegistry.getEnforcing<Spec>('Security');

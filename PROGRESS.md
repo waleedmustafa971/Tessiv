@@ -358,3 +358,66 @@ Status: standard-mode source implemented with local checks; acceptance criteria 
   - `image-size` 1.2.1 (via Metro): fixed only in 2.x, but Metro 0.83 passes file paths, which 2.x no longer accepts, so overriding it would break asset bundling.
   Both parse only the project's own glob patterns and image assets at build time. npm's suggested fix is React Native 0.88 and Jest 30, which are major upgrades and were not done. `sprintf-js` (moderate) also has no patched release.
 - **Verified:** TypeScript, 17 Node tests, 13 UI tests and 51 Kotlin JVM tests pass. A production Android bundle (`react-native bundle --dev false`) built and copied 19 assets. No Gradle APK build or device test was run for this change.
+
+## Release 0.3 "Everyday protection" - 2026-10-16
+
+All three 0.3 features from `FRONTIER_ROADMAP.md` are implemented. They were tested on the Redmi 9 (M2004J19C, Android 10, MIUI 12) using the standalone arm64 build.
+
+### Scam checker for text and links
+- **Engine:** `engine/ScamRules.kt`, pure Kotlin, deterministic. It works out each link's real site from the bundled Public Suffix List (`assets/public_suffix_list.dat`, MPL 2.0, version 2026-10-07). It shows Unicode and punycode forms side by side. It flags:
+  - mixed alphabets and Cyrillic/Greek lookalike letters;
+  - brand lookalikes (digit and letter swaps), brand names inside other sites, and brand names used only as a prefix (`paypal.com.evil.xyz`);
+  - the `@` decoy, numeric and disguised numeric hosts, shorteners, `.apk` links, non-web schemes, invisible characters and right-to-left override characters.
+  It also matches English and Arabic phrases for urgency, payment, codes and passwords, prizes and investment promises, delivery problems, and remote-access apps. Phrases are combined with links into levels.
+  - Negations ("Do not share this code", لا تشارك) never count.
+  - A message with no signs says it is not proven safe.
+  - Links are never opened or expanded, and messages are never stored.
+- **Thresholds (JVM test corpus):**
+  - 18 scam samples in English, Arabic, mixed script and bidi: all raise a caution or warning, and 15 are warnings (the minimum is 80%).
+  - 16 genuine messages, including real one-time-code texts and real company links: no warnings, and none even reach a caution.
+- **Entry points:**
+  - The share sheet and the text-selection menu ("Check for scams" alias), plus pasting.
+  - Cold start and warm start were both verified on the phone: English via share, Arabic via text selection.
+- **AI:** a new SCAM task. Facts are rebuilt natively from the message, so JavaScript cannot alter them. The model sees only a 300-character sanitized excerpt, labelled untrusted. The deterministic warnings stay on screen whatever the AI says.
+  - On this 4 GB CPU-only phone an answer took 42 s, with the first token at 26 s.
+  - The first prompt made the small model repeat its instructions and name a sign Tessiv had not found. The prompt was tightened and the knowledge block dropped for this task. The new prompt has not been re-measured on the device.
+
+### Per-app internet blocker
+- **Design:**
+  - `network/BlockerVpnService.kt` is a separate VPN mode. Only the chosen apps are allowed into the tunnel, through IPv4 and IPv6 default routes; their packets are dropped and counted.
+  - There is no `allowBypass`, and allowed and disallowed lists are never mixed.
+  - A selection that validates to nothing never starts (`BlockerPlan`, JVM-tested), because an empty allowed list would capture every app.
+  - The DNS monitor pauses while blocking and resumes when the user stops the blocker. Starting the DNS monitor asks first, then stops the blocker.
+  - An unexpected end (revoke, service end, or the interface closing) is recorded as an event. It posts a "Protection status" notification and shows "Blocking has stopped" in the app. It is never shown as active.
+- **Verified on the phone:**
+  - With Chrome blocked, `example.com` never loaded, and Tessiv counted 435 dropped attempts attributed to Chrome.
+  - At the same time, `ping 1.1.1.1` and a TCP connection from the shell (an unblocked app) succeeded.
+  - After stopping, Android showed no VPN and Chrome loaded `example.com`.
+  - Switching between the two modes, with confirmation, worked in both directions, and the DNS monitor really resumed (an Android VPN network was connected).
+- **Not tested yet:**
+  - IPv6 traffic, QUIC and encrypted DNS against controlled endpoints;
+  - Wi-Fi/mobile switching, screen lock and reboot;
+  - another VPN app taking over;
+  - uninstalling and reinstalling a blocked app;
+  - battery use.
+  - The other-VPN confirmation exists but no second VPN app was available.
+  - After a reboot the blocker is off until started again; the UI says so.
+
+### Screenshot and QR scam review
+- **How it reads images:**
+  - The system picker is used: the photo picker on Android 13+, the document picker on older versions. No storage or camera permission is needed. A screenshot can also be shared to Tessiv.
+  - Size and pixel limits (`ImageLimits`) guard against decompression bombs.
+  - QR codes are read with ZXing core 3.5.4. Text is read with Tesseract4Android 4.9.0 and bundled tessdata_fast English and Arabic models (about 5.5 MB, stored uncompressed).
+  - The text read from the image fills the editable box. Nothing is checked until the user taps Check, and QR links are not opened.
+- **OCR approach:**
+  - A combined `eng+ara` model dropped a whole Arabic line, and single-block layout found no line there at all. Tessiv now runs one pass per language in sparse-text layout and keeps the most confident reading of each line (`OcrMerge`, JVM-tested).
+  - On the phone: the QR URL decoded exactly; an English and Arabic SMS screenshot was read in full; image to text took about 3 to 4 s.
+  - QR images can add a few noise characters from the code pattern; the user can delete them.
+- **Not verified:** sharing a screenshot from a real gallery app. The share route works, but `adb` cannot grant media read access, so Tessiv correctly showed "not given access".
+
+### Build and checks
+- APK size grew from 80.7 MB to 94.1 MB (arm64 only).
+- Tests: TypeScript passes, 17 Node tests, 18 UI tests and 64 Kotlin JVM tests. The standalone arm64 build was installed on the phone.
+- Release signing is still missing, and Arabic UI copy is still pending (0.2).
+- Third-party notices were added for ZXing, Tesseract and its native libraries, tessdata, the Public Suffix List and LiteRT-LM.
+- Final installed build: `app-standalone.apk`, 94,119,334 bytes, SHA-256 `3a33103010b7bf7325d7f907e540e3fa49b16458ead309af0a1b54af2e9151c4` (debug-signed, arm64). It is installed on the Redmi 9, where the DNS monitor and blocker were left off.

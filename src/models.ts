@@ -185,6 +185,48 @@ export type AutoCleanStatus = {
   freed?: number;
   last?: { cleaned: number; skipped: number; freed: number; total: number; stopped: boolean; time: number } | null;
 };
+export type BlockerStatus = {
+  running: boolean;
+  startedAt: number;
+  attempts: number;
+  blocked: string[];
+  skipped: string[];
+  selection: string[];
+  wanted: boolean;
+  lastError: string | null;
+  lastStop: { time: number; reason: string; expected: boolean } | null;
+  attribution: boolean;
+  perApp: { uid: number; packageName: string | null; app: string; attempts: number }[];
+  labels: Record<string, string>;
+};
+export type ScamSignal = {
+  id: string;
+  level: 'warning' | 'caution' | 'info';
+  title: string;
+  detail: string;
+};
+export type ScamLink = {
+  text: string;
+  scheme: string | null;
+  host: string;
+  unicodeHost: string;
+  idn: boolean;
+  registrable: string | null;
+  signals: ScamSignal[];
+};
+export type ImageReading =
+  | { result: 'cancelled' }
+  | { result: 'refused'; message: string }
+  | { result: 'read'; width: number; height: number; codes: { text: string; format: string }[]; text: string; ocrMillis: number; ocrError: string | null };
+export type ScamReport = {
+  level: 'warning' | 'caution' | 'none';
+  title: string;
+  detail: string;
+  links: ScamLink[];
+  signals: ScamSignal[];
+  length: number;
+  truncated: boolean;
+};
 export type Routes = {
   Main: undefined;
   Settings: undefined;
@@ -192,6 +234,8 @@ export type Routes = {
   Storage: undefined;
   EventDetails: { id: string };
   Licenses: undefined;
+  Blocker: undefined;
+  ScamCheck: { text?: string; image?: boolean; source?: 'share' | 'selection'; truncated?: boolean; nonce?: number } | undefined;
   DeviceCheck: undefined;
   CacheCleaner: undefined;
   AiAnalyst: undefined;

@@ -33,6 +33,13 @@ object Notifier {
             .setContentIntent(intent).setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public).build())
     }
 
+    /** A protection the user turned on has ended without them stopping it. Not tied to the optional review toggles. */
+    fun protectionStopped(context: Context, title: String, text: String) {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return
+        val nm = context.getSystemService(NotificationManager::class.java).takeIf { it.areNotificationsEnabled() } ?: return
+        post(context, nm, "protection_status", "Protection status", 103, title, text)
+    }
+
     fun review(context: Context, count: Int) {
         val nm = allowed(context, "notifyApplications") ?: return
         post(context, nm, "application_review", "Application review", 101, "Application review available", "$count applications have explainable review signals.")

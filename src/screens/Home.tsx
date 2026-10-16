@@ -14,7 +14,7 @@ import {
   Surface,
 } from '../components/ui';
 import { useSecurity } from '../state/SecurityProvider';
-import type { NetworkStatus, Routes, Vitals } from '../models';
+import type { BlockerStatus, NetworkStatus, Routes, Vitals } from '../models';
 import {
   protectionStatus,
   reviewCount,
@@ -33,6 +33,7 @@ export default function Home() {
   const nav = useNavigation<NativeStackNavigationProp<Routes>>();
   const [network, setNetwork] = useState<NetworkStatus | null>(null);
   const [vitals, setVitals] = useState<Vitals | null>(null);
+  const [blocker, setBlocker] = useState<BlockerStatus | null>(null);
   const [rates, setRates] = useState<{ down: number | null; up: number | null }>({ down: null, up: null });
   const previous = useRef<Vitals['traffic'] | null>(null);
   useFocusEffect(
@@ -44,6 +45,13 @@ export default function Home() {
         })
         .catch(() => {
           if (live) setNetwork(null);
+        });
+      NativeSecurity.blockerStatus()
+        .then((s) => {
+          if (live) setBlocker(JSON.parse(s));
+        })
+        .catch(() => {
+          if (live) setBlocker(null);
         });
       // Live readings refresh every 2 seconds only while Home is on screen.
       const read = () =>
@@ -85,6 +93,7 @@ export default function Home() {
   const device = integritySummary(data.integrity);
   const status = protectionStatus({
     dnsMonitor: network?.running ?? false,
+    blockedApps: blocker?.running ? blocker.blocked.length : 0,
     findings: review,
     deviceReview: device.review,
     lastScan: Number(data.settings.lastScan),
@@ -169,6 +178,16 @@ export default function Home() {
           </Label>
         </View>
         <Button title="Clean Cache" onPress={() => nav.navigate('CacheCleaner')} />
+      </Surface>
+      <Surface style={{ padding: 20, gap: 12 }}>
+        <Label muted size={12}>
+          EVERYDAY PROTECTION
+        </Label>
+        <Label muted size={13}>
+          Check a suspicious message, link, screenshot or QR code. You can also share text to Tessiv from any app.
+        </Label>
+        <Button title="Check a Message" onPress={() => nav.navigate('ScamCheck')} />
+        <Button secondary title="Block Internet for Apps" onPress={() => nav.navigate('Blocker')} />
       </Surface>
       <Surface>
         <View style={{ padding: 20, flexDirection: 'row', gap: 24 }}>

@@ -62,6 +62,8 @@ Effort: S = small increment, M = substantial feature, L = new subsystem plus ext
 
 ## 0.3: Everyday protection
 
+> **Status (2026-10-16):** all three features are implemented and were tested on an Android 10 phone; see the newest `PROGRESS.md` entry. Still open from the acceptance lists below: controlled IPv6, QUIC and encrypted-DNS blocking tests; network-switch, reboot and other-VPN lifecycle tests; battery measurements; Android 15 and a second manufacturer; and image sharing from a real gallery app.
+
 ### Scam checker for text and links (M)
 
 **For users:** share a suspicious SMS, chat message or link to Tessiv, or paste it. Tessiv explains the warning signs. Example: "The link says paypal but goes to paypa1-secure.help, a different site registered elsewhere. The message pushes urgency and asks for a payment."

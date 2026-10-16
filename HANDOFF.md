@@ -2,7 +2,15 @@
 
 Updated: 2026-10-08, Asia/Dubai. Read this first, then `AGENTS.md`, `ROADMAP.md`, and the latest entries in `PROGRESS.md`. Historical failures in the progress log are not necessarily current blockers.
 
-## Current state (2026-10-08) - supersedes older sections below
+## Current state (2026-10-16) - supersedes older sections below
+
+- Release 0.3 "Everyday protection" is on `main`: the scam checker (share, text selection, paste), the per-app internet blocker, and screenshot and QR review. See the newest `PROGRESS.md` entry for what was verified on the Redmi 9 and what is still untested.
+- Build without `scripts/build-standalone.ps1` if you don't want to enable the website download: that script's last step rewrites `landing/dist/release.json`. Use the Gradle command inside it directly.
+- New pure engine files with JVM tests: `ScamRules`, `BlockerPlan`, `ImageLimits` and `OcrMerge`. `scripts/native-tests.ps1` runs them.
+- Bundled data: `public_suffix_list.dat` (MPL 2.0) and `tessdata/{eng,ara}.traineddata` (Apache 2.0). Refresh the suffix list from publicsuffix.org now and then.
+- On Git Bash, set `MSYS_NO_PATHCONV=1` before `adb shell` commands that use `/sdcard` paths.
+
+## Earlier state (2026-10-08)
 
 - `main` holds every feature through the optional on-device AI analyst with Gemma 3 1B (gated) and Gemma 4 E2B (ungated) options, plus the 2026-10-08 work: the standalone startup fix, AI fact fixes, Codex's landing update and the product film. See the newest `PROGRESS.md` entry.
 - **The standalone APK works without Metro.** Build: `scripts/build-standalone.ps1 -SkipLint`. It is debug-signed; there is still no release signing. The "Standalone execution is still missing" note further down is outdated.

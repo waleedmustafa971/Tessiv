@@ -20,7 +20,7 @@ function formatBytes(bytes) {
   const i = Math.min(4, Math.floor(Math.log(bytes) / Math.log(1024)));
   return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 }
-function protectionStatus({ dnsMonitor = false, findings, deviceReview = 0, lastScan }) {
+function protectionStatus({ dnsMonitor = false, blockedApps = 0, findings, deviceReview = 0, lastScan }) {
   if (findings > 0 || deviceReview > 0)
     return {
       title: 'Attention Required',
@@ -37,6 +37,12 @@ function protectionStatus({ dnsMonitor = false, findings, deviceReview = 0, last
       title: 'DNS Monitoring Active',
       detail:
         'Lookups are observed on this device and your DNS rules are enforced. This does not certify the device as secure.',
+      tone: 'safe',
+    };
+  if (blockedApps > 0)
+    return {
+      title: 'Internet Blocker Active',
+      detail: `${blockedApps} app${blockedApps === 1 ? ' has' : 's have'} no internet while the blocker runs. This does not certify the device as secure.`,
       tone: 'safe',
     };
   return {

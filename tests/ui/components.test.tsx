@@ -334,3 +334,145 @@ describe('real UI components with test-only native fixtures', () => {
     });
   });
 });
+
+describe('scam checker', () => {
+  test('shared text is checked natively and every warning stays visible without the AI', async () => {
+    const ScamCheck = require('../../src/screens/ScamCheck').default;
+    (NativeSecurity.checkMessage as jest.Mock).mockClear();
+    const text = 'PayPal: verify your account at https://paypa1-secure.help/login';
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SecurityProvider>
+          <ScamCheck route={{ key: 'k', name: 'ScamCheck', params: { text, source: 'share', nonce: 1 } }} navigation={{} as never} />
+        </SecurityProvider>,
+      );
+    });
+    expect(NativeSecurity.checkMessage).toHaveBeenCalledWith(text);
+    const json = JSON.stringify(tree!.toJSON());
+    expect(json).toContain('Strong warning signs');
+    expect(json).toContain('Imitates PayPal');
+    expect(json).toContain('Asks for codes, passwords or card details');
+    expect(json).toContain('Shared from another app');
+    expect(json).toContain('did not open them');
+    // The AI is off in the default fixture, so no explanation button is offered.
+    expect(tree!.root.findAllByType(Button).some((b) => b.props.title === 'Explain with Tessiv AI')).toBe(false);
+    await act(async () => {
+      tree!.unmount();
+    });
+  });
+});
+
+describe('internet blocker', () => {
+  const Blocker = require('../../src/screens/Blocker').default;
+  const app = { name: 'Flashlight', packageName: 'com.example.flashlight', version: '1', installer: null, firstInstall: 0, lastUpdate: 0, system: false, apkReadable: true, splitApks: 0, permissions: [], certificates: [], findings: [], accessibilityDeclared: false, adminDeclared: false };
+  const render = async () => {
+    (NativeSecurity.snapshot as jest.Mock).mockImplementationOnce(async () =>
+      JSON.stringify({ apps: [app], events: [], trusted: [], settings: { onboarded: 'true', lastScan: '1' } }),
+    );
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SecurityProvider>
+          <Blocker />
+        </SecurityProvider>,
+      );
+    });
+    return tree!;
+  };
+  afterEach(() => {
+    (global as any).__blocker = { ...(global as any).__blocker, running: false, selection: [], wanted: false, lastStop: null };
+  });
+
+  test('an empty selection cannot start, and the DNS monitor pause needs confirmation', async () => {
+    let tree = await render();
+    const block = () => tree.root.findAllByType(Button).find((b) => /^Block/.test(b.props.title))!;
+    expect(block().props.disabled).toBe(true);
+    await act(async () => {
+      tree.unmount();
+    });
+    (global as any).__blocker = { ...(global as any).__blocker, selection: ['com.example.flashlight'] };
+    const status = JSON.parse(await NativeSecurity.networkStatus());
+    (NativeSecurity.networkStatus as jest.Mock).mockImplementation(async () => JSON.stringify({ ...status, running: true }));
+    (NativeSecurity.startBlocker as jest.Mock).mockClear();
+    tree = await render();
+    expect(block().props.title).toBe('Block 1 app');
+    await act(async () => {
+      block().props.onPress();
+    });
+    expect(NativeSecurity.startBlocker).not.toHaveBeenCalled();
+    const confirm = tree.root.findAllByType(Button).find((b) => b.props.title === 'Pause it and block')!;
+    await act(async () => {
+      confirm.props.onPress();
+    });
+    expect(NativeSecurity.startBlocker).toHaveBeenCalledTimes(1);
+    (NativeSecurity.networkStatus as jest.Mock).mockImplementation(async () => JSON.stringify(status));
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  test('blocking that ended without the user is reported, never shown as active', async () => {
+    (global as any).__blocker = {
+      ...(global as any).__blocker,
+      running: false,
+      wanted: true,
+      selection: ['com.example.flashlight'],
+      lastStop: { time: 1, reason: 'Android disconnected the internet blocker.', expected: false },
+    };
+    const tree = await render();
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain('Blocking has stopped');
+    expect(json).toContain('Android disconnected the internet blocker.');
+    expect(json).not.toContain('"Blocking"');
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+});
+
+describe('screenshot and QR review', () => {
+  test('text read from an image is shown for correction and only checked when the user asks', async () => {
+    const ScamCheck = require('../../src/screens/ScamCheck').default;
+    (NativeSecurity.checkMessage as jest.Mock).mockClear();
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SecurityProvider>
+          <ScamCheck route={{ key: 'k', name: 'ScamCheck', params: undefined }} navigation={{} as never} />
+        </SecurityProvider>,
+      );
+    });
+    const pick = tree!.root.findAllByType(Button).find((b) => b.props.title === 'Check a screenshot or QR code')!;
+    await act(async () => {
+      pick.props.onPress();
+    });
+    expect(NativeSecurity.reviewImage).toHaveBeenCalledTimes(1);
+    const json = JSON.stringify(tree!.toJSON());
+    expect(json).toContain('1 QR code found');
+    expect(json).toContain('was not opened');
+    const input = tree!.root.findByProps({ accessibilityLabel: 'Message to check' });
+    expect(input.props.value).toBe('https://bit.ly/pay-fine\n\nPay your fine now');
+    expect(NativeSecurity.checkMessage).not.toHaveBeenCalled();
+    await act(async () => {
+      tree!.unmount();
+    });
+  });
+
+  test('a refused shared image explains why', async () => {
+    const ScamCheck = require('../../src/screens/ScamCheck').default;
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SecurityProvider>
+          <ScamCheck route={{ key: 'k', name: 'ScamCheck', params: { image: true, source: 'share', nonce: 2 } }} navigation={{} as never} />
+        </SecurityProvider>,
+      );
+    });
+    expect(NativeSecurity.reviewSharedImage).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(tree!.toJSON())).toContain('larger than 30 MB');
+    await act(async () => {
+      tree!.unmount();
+    });
+  });
+});

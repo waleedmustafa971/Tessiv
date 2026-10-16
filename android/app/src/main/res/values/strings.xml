@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Tessiv</string>
+    <string name="scam_check_label">Check for scams</string>
     <string name="cache_cleaner_service_description">Clears app cache for the apps you select in Tessiv. It only acts while a clean you started is running, only on Android\'s app info screens, and only taps Clear cache. It never clears app data and does not read or store anything else on your screen.</string>
 </resources>

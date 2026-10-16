@@ -35,8 +35,32 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Scam checker entry points: "Share" with text or a screenshot, and "Check for scams" in the text-selection
+             menu. It opens Tessiv's checker; nothing shared is stored or sent anywhere. -->
+        <activity-alias android:name=".ScamCheckEntry" android:targetActivity=".MainActivity"
+            android:exported="true" android:label="@string/scam_check_label">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
         <!-- DNS-only VPN: routes just Tessiv's private resolver address and forwards every lookup unless a user rule blocks it. -->
         <service android:name=".network.DnsVpnService" android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+        <!-- Per-app internet blocker: only the apps the user chose are routed into this VPN, and their packets are
+             dropped. It is a separate mode from the DNS monitor; Android allows one VPN at a time. -->
+        <service android:name=".network.BlockerVpnService" android:exported="false"
             android:permission="android.permission.BIND_VPN_SERVICE">
             <intent-filter>
                 <action android:name="android.net.VpnService" />

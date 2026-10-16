@@ -1,11 +1,12 @@
-import React from 'react';
-import { Pressable, StatusBar, View } from 'react-native';
+import React, { useCallback, useEffect } from 'react';
+import { DeviceEventEmitter, Pressable, StatusBar, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   NavigationContainer,
   DarkTheme,
   DefaultTheme,
+  createNavigationContainerRef,
 } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -32,8 +33,13 @@ import DeviceCheck from './src/screens/DeviceCheck';
 import CacheCleaner from './src/screens/CacheCleaner';
 import AiAnalyst from './src/screens/AiAnalyst';
 import AskTessiv from './src/screens/AskTessiv';
+import ScamCheck from './src/screens/ScamCheck';
+import Blocker from './src/screens/Blocker';
+import NativeSecurity from './specs/NativeSecurity';
 const Tabs = createBottomTabNavigator();
 const Stack = createNativeStackNavigator<Routes>();
+const navigation = createNavigationContainerRef<Routes>();
+let shareCount = 0;
 function TabScreens() {
   const { colors } = useSecurity();
   return (
@@ -64,6 +70,25 @@ function TabScreens() {
 function Application() {
   const { colors, dark, reduced, data, ready, loading, error, refresh } =
     useSecurity();
+  const onboarded = data.settings.onboarded === 'true';
+  // Text shared to Tessiv, or picked from the text-selection menu, opens the scam checker.
+  const takeShared = useCallback(async () => {
+    if (!navigation.isReady()) return;
+    try {
+      const raw = await NativeSecurity.takeSharedText();
+      if (!raw) return;
+      const shared: { kind: 'text' | 'image'; text?: string; source: 'share' | 'selection'; truncated?: boolean } = JSON.parse(raw);
+      if (shared.kind === 'image') navigation.navigate('ScamCheck', { image: true, source: shared.source, nonce: ++shareCount });
+      else navigation.navigate('ScamCheck', { text: shared.text, source: shared.source, truncated: shared.truncated, nonce: ++shareCount });
+    } catch {
+      // Nothing usable was shared.
+    }
+  }, []);
+  useEffect(() => {
+    if (!ready || !onboarded) return;
+    const sub = DeviceEventEmitter.addListener('TessivShare', () => void takeShared());
+    return () => sub.remove();
+  }, [ready, onboarded, takeShared]);
   if (!ready)
     return (
       <View
@@ -102,6 +127,8 @@ function Application() {
         </View>
       ) : null}
       <NavigationContainer
+        ref={navigation}
+        onReady={() => void takeShared()}
         theme={{
           ...(dark ? DarkTheme : DefaultTheme),
           colors: {
@@ -185,6 +212,16 @@ function Application() {
             name="AskTessiv"
             component={AskTessiv}
             options={{ title: 'Ask Tessiv' }}
+          />
+          <Stack.Screen
+            name="Blocker"
+            component={Blocker}
+            options={{ title: 'Internet blocker' }}
+          />
+          <Stack.Screen
+            name="ScamCheck"
+            component={ScamCheck}
+            options={{ title: 'Scam check' }}
           />
           <Stack.Screen
             name="Licenses"

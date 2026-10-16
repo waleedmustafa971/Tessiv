@@ -336,6 +336,22 @@ The model is not distributed with Tessiv. Users download it from https://hugging
 
 The model is not distributed with Tessiv. Users may download it from https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm under the Apache License 2.0; no account is needed. Tessiv checks its size and SHA-256 after download.
 
+## ZXing core 3.5.4 (com.google.zxing:core)
+
+Apache License 2.0. Copyright ZXing authors. https://github.com/zxing/zxing. Used to decode QR codes in images the user picks for scam review.
+
+## Tesseract4Android 4.9.0 (com.github.adaptech-cz.Tesseract4Android:tesseract4android)
+
+Apache License 2.0. Copyright Adaptech s.r.o. and Robert Theis. https://github.com/adaptech-cz/Tesseract4Android. Bundles native builds of Tesseract OCR (Apache License 2.0; Tesseract contributors), Leptonica (BSD 2-Clause; Dan Bloomberg), libjpeg-turbo (IJG and BSD-style licenses) and libpng (libpng license).
+
+## Tesseract tessdata_fast models: eng, ara
+
+Apache License 2.0. Tesseract contributors. https://github.com/tesseract-ocr/tessdata_fast (commit 87416418657359cb625c412a48b6e1d6d41c29bd). Bundled unmodified in android/app/src/main/assets/tessdata.
+
+## Public Suffix List
+
+Mozilla Public License 2.0. Mozilla Foundation and contributors. https://publicsuffix.org/list/ (version 2026-10-07_07-28-19_UTC, commit 3929462652695bad04f0a27afb600974014a3c8b). Bundled unmodified as android/app/src/main/assets/public_suffix_list.dat; its source is available at that address.
+
 ## Product film assets (landing/dist/media)
 
 - Music: “Clean Soul” by Kevin MacLeod (incompetech.com), licensed under Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/). Source: https://commons.wikimedia.org/wiki/File:Clean_Soul_(ISRC_USUAN1100198).ogg, file https://upload.wikimedia.org/wikipedia/commons/4/43/Kevin_MacLeod_-_Clean_Soul.ogg (recording, trimmed, level-adjusted, faded and ducked under narration). The credit also appears on the film's last scene.

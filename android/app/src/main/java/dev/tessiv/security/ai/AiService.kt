@@ -175,10 +175,14 @@ object AiService {
                     PromptBuilder.Task.EXPLAIN, PromptBuilder.Task.WHY_FLAGGED, PromptBuilder.Task.ACTIONS -> facts.forApp(packageName ?: throw IllegalArgumentException("No app selected."))
                     PromptBuilder.Task.SUMMARY -> facts.forSummary(days)
                     PromptBuilder.Task.PRIORITIZE -> facts.forPrioritization()
+                    // Re-checked here from the message itself, so the model sees exactly the deterministic result the user sees.
+                    PromptBuilder.Task.SCAM -> dev.tessiv.security.scam.ScamCheck.rules(app).check(question.orEmpty()).facts()
+                        .put("messageExcerptUntrusted", Sanitizer.text(question, 300))
+                        .also { if (it.optString("tessivLevel") == "none") it.put("note", "Tessiv found no warning signs. That does not prove the message is safe.") }
                     PromptBuilder.Task.ASK -> if (packageName != null) facts.forApp(packageName).put("question_context", "about this app") else facts.forQuestion(question.orEmpty())
                 }
-                val knowledgeQuery = when (task) { PromptBuilder.Task.ASK -> question.orEmpty(); PromptBuilder.Task.SUMMARY, PromptBuilder.Task.PRIORITIZE -> ""; else -> data.optJSONArray("signals")?.join(" ").orEmpty() }
-                val prompt = PromptBuilder.build(task, data, kb(app).search(knowledgeQuery), question)
+                val knowledgeQuery = when (task) { PromptBuilder.Task.ASK -> question.orEmpty(); PromptBuilder.Task.SCAM -> ""; PromptBuilder.Task.SUMMARY, PromptBuilder.Task.PRIORITIZE -> ""; else -> data.optJSONArray("signals")?.join(" ").orEmpty() }
+                val prompt = PromptBuilder.build(task, data, kb(app).search(knowledgeQuery), if (task == PromptBuilder.Task.SCAM) null else question)
                 // Shown to the user so they can see exactly what the model received.
                 emit(requestId, "context", extra = data)
                 emit(requestId, "status", "loading")

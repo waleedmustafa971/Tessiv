@@ -101,6 +101,36 @@ jest.mock('../../specs/NativeSecurity', () => ({
     autoCleanStatus: jest.fn(async () => JSON.stringify({ enabled: false, running: false, last: null })),
     stopAutoClean: jest.fn(async () => {}),
     appCache: jest.fn(async () => JSON.stringify({ packageName: 'fixture.app', cache: 0 })),
+    takeSharedText: jest.fn(async () => ''),
+    reviewImage: jest.fn(async () =>
+      JSON.stringify({ result: 'read', width: 1080, height: 2400, codes: [{ text: 'https://bit.ly/pay-fine', format: 'QR_CODE' }], text: 'Pay your fine now', ocrMillis: 900, ocrError: null }),
+    ),
+    reviewSharedImage: jest.fn(async () => JSON.stringify({ result: 'refused', message: 'The image is larger than 30 MB.' })),
+    blockerStatus: jest.fn(async () => JSON.stringify(global.__blocker)),
+    setBlockedApps: jest.fn(async (list) => JSON.stringify({ ...global.__blocker, selection: list ? list.split(',') : [] })),
+    startBlocker: jest.fn(async () => JSON.stringify({ result: 'started', message: null })),
+    stopBlocker: jest.fn(async () => JSON.stringify({ resumedDns: false })),
+    checkMessage: jest.fn(async () =>
+      JSON.stringify({
+        level: 'warning',
+        title: 'Strong warning signs',
+        detail: 'Fixture detail.',
+        length: 60,
+        truncated: false,
+        signals: [{ id: 'credentials', level: 'warning', title: 'Asks for codes, passwords or card details', detail: 'Fixture.' }],
+        links: [
+          {
+            text: 'https://paypa1-secure.help/login',
+            scheme: 'https',
+            host: 'paypa1-secure.help',
+            unicodeHost: 'paypa1-secure.help',
+            idn: false,
+            registrable: 'paypa1-secure.help',
+            signals: [{ id: 'lookalike', level: 'warning', title: 'Imitates PayPal', detail: 'Fixture.' }],
+          },
+        ],
+      }),
+    ),
   },
 }));
 jest.mock('@react-navigation/native', () => ({
@@ -123,3 +153,17 @@ global.__aiStatusBase = {
   models: [],
 };
 global.__aiStatus = global.__aiStatusBase;
+global.__blocker = {
+  running: false,
+  startedAt: 0,
+  attempts: 0,
+  blocked: [],
+  skipped: [],
+  selection: [],
+  wanted: false,
+  lastError: null,
+  lastStop: null,
+  attribution: true,
+  perApp: [],
+  labels: {},
+};

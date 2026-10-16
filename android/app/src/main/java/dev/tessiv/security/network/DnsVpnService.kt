@@ -43,7 +43,7 @@ class DnsVpnService : VpnService() {
         private const val DNS_ADDRESS = "10.111.222.2"
         private val DNS_BYTES = byteArrayOf(10, 111, 222.toByte(), 2)
         fun start(context: Context) { context.startService(Intent(context, DnsVpnService::class.java).setAction(ACTION_START)) }
-        fun stop(context: Context) { context.startService(Intent(context, DnsVpnService::class.java).setAction(ACTION_STOP)) }
+        fun stop(context: Context, reason: String = "Stopped from Tessiv.") { context.startService(Intent(context, DnsVpnService::class.java).setAction(ACTION_STOP).putExtra("reason", reason)) }
     }
 
     @Volatile private var active = false
@@ -53,7 +53,7 @@ class DnsVpnService : VpnService() {
     private var flusher: ScheduledExecutorService? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) { shutdown("Stopped from Tessiv.", "neutral"); stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == ACTION_STOP) { shutdown(intent.getStringExtra("reason") ?: "Stopped from Tessiv.", "neutral"); stopSelf(); return START_NOT_STICKY }
         // ACTION_START, an always-on VPN start from Android, or a sticky restart after process death.
         if (tun == null && !establish()) { stopSelf(); return START_NOT_STICKY }
         return START_STICKY

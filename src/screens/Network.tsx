@@ -1,9 +1,12 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import NativeSecurity from '../../specs/NativeSecurity';
 import type {
   AppTraffic,
+  BlockerStatus,
+  Routes,
   DnsAggregate,
   DnsQuery,
   NetworkStatus,
@@ -31,11 +34,13 @@ const ruledDomain = (status: NetworkStatus | null, domain: string) =>
 
 export default function Network() {
   const { act, colors, refresh } = useSecurity();
+  const nav = useNavigation<NativeStackNavigationProp<Routes>>();
+  const [blocker, setBlocker] = useState<BlockerStatus | null>(null);
   const [status, setStatus] = useState<NetworkStatus | null>(null);
   const [rates, setRates] = useState<{ down: number | null; up: number | null }>({ down: null, up: null });
   const previous = useRef<NetworkStatus['traffic'] | null>(null);
   const [tab, setTab] = useState<Tab>('lookups');
-  const [confirmStart, setConfirmStart] = useState(false);
+  const [confirmStart, setConfirmStart] = useState<'vpn' | 'blocker' | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState<DnsQuery | null>(null);
@@ -53,6 +58,7 @@ export default function Network() {
       });
       previous.current = next.traffic;
       setStatus(next);
+      setBlocker(JSON.parse(await NativeSecurity.blockerStatus()));
     } catch {
       setStatus(null);
     }
@@ -78,7 +84,7 @@ export default function Network() {
   );
 
   const start = async () => {
-    setConfirmStart(false);
+    setConfirmStart(null);
     setBusy(true);
     const result = await act(() => NativeSecurity.startDnsMonitor());
     setNotice(result === 'denied' ? 'VPN permission was not granted, so the monitor did not start.' : null);
@@ -161,12 +167,27 @@ export default function Network() {
           disabled={busy || !status}
           onPress={() => {
             if (running) void stop();
-            else if (status?.otherVpn) setConfirmStart(true);
+            else if (blocker?.running) setConfirmStart('blocker');
+            else if (status?.otherVpn) setConfirmStart('vpn');
             else void start();
           }}
         />
       </Surface>
       {notice ? <SecurityAlert title="Monitor not started" detail={notice} /> : null}
+      <Surface style={{ padding: 20, gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: blocker?.running ? colors.accent : colors.secondary }} />
+          <Label muted size={12}>
+            INTERNET BLOCKER
+          </Label>
+        </View>
+        <Label size={14}>
+          {blocker?.running
+            ? `Blocking ${blocker.blocked.length} app${blocker.blocked.length === 1 ? '' : 's'}. The DNS monitor can't run meanwhile.`
+            : 'Switch off internet for the apps you choose. A separate mode from the DNS monitor.'}
+        </Label>
+        <Button secondary title={blocker?.running ? 'Manage blocked apps' : 'Block internet for apps'} onPress={() => nav.navigate('Blocker')} />
+      </Surface>
       {status?.lastError && !running ? (
         <SecurityAlert title="Last start failed" detail={status.lastError} />
       ) : null}
@@ -400,11 +421,19 @@ export default function Network() {
       />
 
       <ConfirmationSheet
-        visible={confirmStart}
+        visible={confirmStart === 'blocker'}
+        title="Stop the internet blocker?"
+        detail="Android allows one VPN at a time. Starting the DNS monitor turns the internet blocker off, so blocked apps can use the internet again."
+        confirmTitle="Stop blocking and start"
+        onClose={() => setConfirmStart(null)}
+        onConfirm={() => void start()}
+      />
+      <ConfirmationSheet
+        visible={confirmStart === 'vpn'}
         title="Replace the active VPN?"
         detail="Another app's VPN is running. Android allows one VPN at a time, so starting the DNS monitor will disconnect it."
         confirmTitle="Disconnect it and start"
-        onClose={() => setConfirmStart(false)}
+        onClose={() => setConfirmStart(null)}
         onConfirm={() => void start()}
       />
       <ConfirmationSheet

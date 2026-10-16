@@ -22,6 +22,8 @@ android {
             keyPassword 'android'
         }
     }
+    // OCR models are opened by file descriptor to check their size, which needs them stored uncompressed.
+    androidResources { noCompress 'traineddata' }
     buildTypes {
         debug { signingConfig signingConfigs.debug }
         standalone {
@@ -52,5 +54,8 @@ dependencies {
     implementation('com.facebook.react:hermes-android')
     // On-device LLM runtime (Apache-2.0). 0.16.1 is the newest release depending on Kotlin 2.2 libraries; 0.17+ needs Kotlin 2.4.
     implementation('com.google.ai.edge.litertlm:litertlm-android:0.16.1')
+    // Screenshot and QR scam review: offline QR decoding (Apache 2.0) and OCR with bundled English/Arabic models (Apache 2.0).
+    implementation('com.google.zxing:core:3.5.4')
+    implementation('com.github.adaptech-cz.Tesseract4Android:tesseract4android:4.9.0')
     testImplementation('junit:junit:4.13.2')
 }

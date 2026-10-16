@@ -23,9 +23,11 @@ import dev.tessiv.security.device.DeviceIntegrity
 import dev.tessiv.security.device.Vitals
 import dev.tessiv.security.engine.AppScanner
 import dev.tessiv.security.engine.Dns
+import dev.tessiv.security.network.BlockerVpnService
 import dev.tessiv.security.network.DnsVpnService
 import dev.tessiv.security.network.NetworkMonitor
 import dev.tessiv.security.network.Traffic
+import dev.tessiv.security.scam.ScamCheck
 import dev.tessiv.security.specs.NativeSecuritySpec
 import dev.tessiv.security.watch.AuditRunner
 import dev.tessiv.security.watch.Watch
@@ -47,6 +49,10 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
     private var pendingRequest=0
     private var cacheBefore: Long?=null
     private var pendingStarted=0L
+    // Shared text waits here until JavaScript takes it; the launch intent that delivered it is remembered so it is read once.
+    private var shared: JSONObject?=null
+    private var sharedImage: Uri?=null
+    private var consumedLaunch: Intent?=null
     init {
         context.addActivityEventListener(this)
         // Streams AI chunks to JavaScript; payloads are JSON strings so the bridge contract stays simple.
@@ -58,7 +64,7 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
     private fun caps()=JSONObject()
         .put("mode","STANDARD").put("manufacturer",Build.MANUFACTURER).put("model",Build.MODEL)
         .put("android",Build.VERSION.RELEASE).put("api",Build.VERSION.SDK_INT).put("abi",JSONArray(Build.SUPPORTED_ABIS.toList()))
-        .put("appScan",true).put("vpn",true).put("dnsMonitor",true).put("sensorEvents",false).put("firewall",false)
+        .put("appScan",true).put("vpn",true).put("dnsMonitor",true).put("sensorEvents",false).put("firewall",false).put("appBlocker",true)
         .put("integrity",true).put("backgroundWatch",true)
         .put("notifications",(context.getSystemService(NotificationManager::class.java)).areNotificationsEnabled())
         .put("advanced",JSONObject().put("ADB_ASSISTED","Not implemented or verified").put("SHIZUKU_ASSISTED","Not implemented or verified").put("ROOT_ASSISTED","Not implemented; no root requested"))
@@ -151,7 +157,62 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
         db.event("network","neutral",if(enabled) "DNS rule added" else "DNS rule removed",if(type=="app") "Lookups from $label ${if(enabled) "are now refused" else "are allowed again"}. Connections to hard-coded addresses are not affected." else "$value and its subdomains ${if(enabled) "are now refused" else "are allowed again"}.")
         null
     }
+    /** Waits for a VPN service to reach a state; Android shares one VPN slot between the blocker and the DNS monitor. */
+    private fun waitFor(timeoutMs: Long=4000, check: () -> Boolean): Boolean {
+        val end=android.os.SystemClock.elapsedRealtime()+timeoutMs
+        while(android.os.SystemClock.elapsedRealtime()<end) { if(check()) return true; Thread.sleep(100) }
+        return check()
+    }
+    override fun blockerStatus(promise: Promise)=submit(fast,promise) { BlockerVpnService.status(context).toString() }
+    override fun setBlockedApps(packages: String, promise: Promise)=submit(fast,promise) {
+        require(dev.tessiv.security.engine.BlockerPlan.valid(packages))
+        val list=dev.tessiv.security.engine.BlockerPlan.parse(packages)
+        db.setSetting("blockedApps",list.joinToString(","))
+        // A running blocker applies the new selection at once; an empty selection turns it off rather than capturing every app.
+        if(BlockerVpnService.running) { if(list.isEmpty()) BlockerVpnService.stop(context) else BlockerVpnService.start(context) }
+        BlockerVpnService.status(context).toString()
+    }
+    override fun startBlocker(promise: Promise) {
+        context.runOnUiQueueThread {
+            val consent=try { VpnService.prepare(context) } catch(_: Exception) { promise.reject("VPN_UNAVAILABLE","Android VPN service is unavailable."); return@runOnUiQueueThread }
+            if(consent==null) fast.execute { promise.resolve(launchBlocker()) } else picker(806,consent,promise)
+        }
+    }
+    private fun launchBlocker(): String {
+        val plan=dev.tessiv.security.engine.BlockerPlan.plan(dev.tessiv.security.engine.BlockerPlan.parse(db.setting("blockedApps","")),context.packageName) { pkg ->
+            try { context.packageManager.getApplicationInfo(pkg,0); true } catch(_: Exception) { false }
+        }
+        if(plan.error!=null) return JSONObject().put("result","invalid").put("message",plan.error).toString()
+        if(NetworkMonitor.running) {
+            db.setSetting("dnsResumeAfterBlocker","true")
+            DnsVpnService.stop(context,"Paused while the internet blocker runs. It resumes when you stop the blocker in Tessiv.")
+            waitFor { !NetworkMonitor.running }
+        }
+        BlockerVpnService.start(context)
+        val started=waitFor { BlockerVpnService.running }
+        val status=BlockerVpnService.status(context)
+        return JSONObject().put("result",if(started) "started" else "failed").put("message",status.opt("lastError") ?: JSONObject.NULL).toString()
+    }
+    override fun stopBlocker(promise: Promise)=submit(fast,promise) {
+        BlockerVpnService.stop(context)
+        waitFor { !BlockerVpnService.running }
+        // The DNS monitor was paused for the blocker; it comes back only if the user had it on and VPN permission still holds.
+        val resume=db.setting("dnsResumeAfterBlocker","false")=="true"
+        db.setSetting("dnsResumeAfterBlocker","false")
+        val resumed=resume && VpnService.prepare(context)==null
+        if(resumed) DnsVpnService.start(context)
+        JSONObject().put("resumedDns",resumed).toString()
+    }
     override fun startDnsMonitor(promise: Promise) {
+        if(BlockerVpnService.running) {
+            // The user confirmed in Tessiv that starting the monitor ends blocking.
+            fast.execute {
+                db.setSetting("dnsResumeAfterBlocker","false")
+                BlockerVpnService.stop(context); waitFor { !BlockerVpnService.running }
+                startDnsMonitor(promise)
+            }
+            return
+        }
         context.runOnUiQueueThread {
             // prepare() is only called after the user asked to start: for a previously approved app it replaces any active VPN.
             val consent=try { VpnService.prepare(context) } catch(_: Exception) { promise.reject("VPN_UNAVAILABLE","Android VPN service is unavailable."); return@runOnUiQueueThread }
@@ -184,10 +245,11 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
     override fun aiUnload(promise: Promise)=submit(fast,promise) { AiService.unload(); null }
     override fun aiDelete(promise: Promise)=submit(fast,promise) { AiService.delete(context); null }
     override fun aiGenerate(requestId: String, task: String, packageName: String, question: String, days: Double, promise: Promise)=submit(fast,promise) {
-        require(requestId.length in 1..64 && question.length<=2000 && packageName.length<=255)
+        // A message to check may be longer than a question; it is still capped and only a short sanitized excerpt reaches the model.
+        require(requestId.length in 1..64 && question.length<=(if(task=="scam") dev.tessiv.security.engine.ScamRules.MAX_CHARS else 2000) && packageName.length<=255)
         if(!AiService.enabled(context)) throw IllegalStateException("AI is off")
         val kind=when(task) { "explain" -> PromptBuilder.Task.EXPLAIN; "why" -> PromptBuilder.Task.WHY_FLAGGED; "actions" -> PromptBuilder.Task.ACTIONS
-            "summary" -> PromptBuilder.Task.SUMMARY; "prioritize" -> PromptBuilder.Task.PRIORITIZE; "ask" -> PromptBuilder.Task.ASK; else -> throw IllegalArgumentException("Unknown task") }
+            "summary" -> PromptBuilder.Task.SUMMARY; "prioritize" -> PromptBuilder.Task.PRIORITIZE; "ask" -> PromptBuilder.Task.ASK; "scam" -> PromptBuilder.Task.SCAM; else -> throw IllegalArgumentException("Unknown task") }
         AiService.generate(context,requestId,kind,packageName.ifBlank { null },question.ifBlank { null },days.toInt().coerceIn(1,7)); null
     }
     override fun aiCancel(requestId: String, promise: Promise)=submit(fast,promise) { AiService.cancel(requestId); null }
@@ -245,6 +307,17 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
             }
             return
         }
+        if(requestCode==807) {
+            val uri=data?.data
+            if(resultCode!=Activity.RESULT_OK || uri==null) { promise.resolve(JSONObject().put("result","cancelled").toString()); return }
+            run(promise) { ScamCheck.readImage(context,uri).toString() }
+            return
+        }
+        if(requestCode==806) {
+            if(resultCode==Activity.RESULT_OK) fast.execute { promise.resolve(launchBlocker()) }
+            else promise.resolve(JSONObject().put("result","denied").toString())
+            return
+        }
         if(requestCode==803) {
             if(resultCode==Activity.RESULT_OK) { DnsVpnService.start(context); promise.resolve("started") } else promise.resolve("denied")
             return
@@ -254,13 +327,46 @@ class SecurityModule(private val context: ReactApplicationContext) : NativeSecur
         run(promise) {
             if(requestCode==801) storage.inspect(uri).toString()
             else {
-                val diagnostic=caps().put("version","0.1.0").put("build",1).put("vpnState",if(NetworkMonitor.running) "dns_monitor_running" else "stopped").put("databaseVersion",1).put("containsPersonalLogs",false)
+                val diagnostic=caps().put("version","0.1.0").put("build",1).put("vpnState",if(NetworkMonitor.running) "dns_monitor_running" else if(BlockerVpnService.running) "blocker_running" else "stopped").put("databaseVersion",1).put("containsPersonalLogs",false)
                 context.contentResolver.openOutputStream(uri,"wt")?.use { it.write(diagnostic.toString(2).toByteArray(Charsets.UTF_8)) } ?: throw IllegalStateException("Export failed")
                 null
             }
         }
     }
-    override fun onNewIntent(intent: Intent) {}
+    override fun onNewIntent(intent: Intent) {
+        val text=ScamCheck.sharedText(intent) ?: return
+        synchronized(this) { shared=text; sharedImage=ScamCheck.sharedImage(intent) }
+        try { context.emitDeviceEvent("TessivShare", Arguments.createMap()) } catch (_: Exception) {}
+    }
+    override fun takeSharedText(promise: Promise) {
+        context.runOnUiQueueThread {
+            val result=synchronized(this) {
+                val launch=context.currentActivity?.intent
+                val fresh=launch?.takeIf { it!==consumedLaunch }
+                val pendingText=shared ?: fresh?.let { ScamCheck.sharedText(it) }
+                if(shared==null && fresh!=null) ScamCheck.sharedImage(fresh)?.let { sharedImage=it }
+                if(launch!=null) consumedLaunch=launch
+                shared=null
+                pendingText
+            }
+            promise.resolve(result?.toString() ?: "")
+        }
+    }
+    override fun reviewImage(promise: Promise) {
+        // The Android 13+ photo picker needs no storage permission; older versions use the document picker.
+        val intent=if(Build.VERSION.SDK_INT>=33) Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*")
+            else Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+        picker(807,intent,promise)
+    }
+    override fun reviewSharedImage(promise: Promise) {
+        val uri=synchronized(this) { sharedImage.also { sharedImage=null } }
+        if(uri==null) { promise.resolve(JSONObject().put("result","cancelled").toString()); return }
+        run(promise) { ScamCheck.readImage(context,uri).toString() }
+    }
+    override fun checkMessage(text: String, promise: Promise)=submit(fast,promise) {
+        require(text.length<=200_000)
+        ScamCheck.rules(context).check(text).json().toString()
+    }
     override fun deleteFiles(selection: String, promise: Promise)=run(promise) {
         require(selection.length<=300000)
         val result=storage.delete(JSONArray(selection)); db.event("system","neutral","Selected file cleanup completed","Recovered ${result.getLong("recovered")} bytes. Review per-file results for failures."); result.toString()
