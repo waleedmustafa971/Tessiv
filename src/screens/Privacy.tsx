@@ -6,11 +6,13 @@ import NativeSecurity from '../../specs/NativeSecurity';
 import type { InstalledApplication, Routes } from '../models';
 import {
   AccessBadge,
+  AppIcon,
   Button,
   Chip,
+  ChipRow,
   EmptyState,
   Label,
-  SectionHeader,
+  ScreenTitle,
 } from '../components/ui';
 import { useSecurity } from '../state/SecurityProvider';
 import {
@@ -38,7 +40,7 @@ export default function Privacy() {
       style={{
         flex: 1,
         backgroundColor: colors.background,
-        paddingHorizontal: 24,
+        paddingHorizontal: 20,
       }}
     >
       <FlatList
@@ -46,15 +48,12 @@ export default function Privacy() {
         keyExtractor={(x) => x.app.packageName}
         contentContainerStyle={{ paddingBottom: 32 }}
         ListHeaderComponent={
-          <View style={{ gap: 18, paddingTop: 24, paddingBottom: 16 }}>
-            <Label size={32} weight="500">
-              Privacy
-            </Label>
-            <SectionHeader
-              title="Who can access what"
+          <View style={{ gap: 16, paddingTop: 20, paddingBottom: 8 }}>
+            <ScreenTitle
+              title="Privacy"
               detail="Which apps can use your camera, microphone, location and other sensitive parts of your phone, as of the last check."
             />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <ChipRow>
               {ACCESS_TYPES.map((t) => {
                 const n = accessCounts(data.apps, t.id).allowed;
                 return (
@@ -66,9 +65,9 @@ export default function Privacy() {
                   />
                 );
               })}
-            </View>
-            <View style={{ gap: 6 }}>
-              <Label size={18} weight="500">
+            </ChipRow>
+            <View style={{ gap: 4 }}>
+              <Label size={20} weight="600">
                 {type.label}
               </Label>
               <Label muted size={13}>
@@ -84,6 +83,7 @@ export default function Privacy() {
             </View>
             <Button
               secondary
+              small
               title={`Manage ${type.label.toLowerCase()} in Android`}
               onPress={() => {
                 void act(() => NativeSecurity.openSettings(type.settings));
@@ -105,21 +105,26 @@ export default function Privacy() {
               nav.navigate('AppDetails', { packageName: item.app.packageName })
             }
             style={{
-              paddingVertical: 16,
-              borderBottomWidth: 0.5,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              paddingVertical: 12,
+              borderBottomWidth: 1,
               borderBottomColor: colors.divider,
-              gap: 4,
             }}
           >
-            <Label weight="500">{item.app.name}</Label>
+            <AppIcon packageName={item.app.packageName} name={item.app.name} size={40} />
+            <View style={{ flex: 1, gap: 1 }}>
+              <Label weight="500">{item.app.name}</Label>
+              <Label muted size={12}>
+                {data.trusted.includes(item.app.packageName)
+                  ? 'Trusted by you'
+                  : item.app.system
+                    ? 'Came with the phone'
+                    : 'Installed by you'}
+              </Label>
+            </View>
             <AccessBadge state={item.state} />
-            <Label muted size={12}>
-              {data.trusted.includes(item.app.packageName)
-                ? 'Trusted by you'
-                : item.app.system
-                  ? `${item.app.packageName} · system`
-                  : item.app.packageName}
-            </Label>
           </Pressable>
         )}
         ListEmptyComponent={

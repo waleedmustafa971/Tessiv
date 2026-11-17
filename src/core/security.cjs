@@ -145,8 +145,8 @@ function serializeKeep(packages) {
   return [...new Set(packages)].sort().join(',');
 }
 /**
- * Android's one-tap dialog always clears every app, so it is only used when nothing is kept.
- * Keeping any app switches to a guided clean of just the selected apps.
+ * Which listed apps a clean will cover. Every mode cleans app by app; Android's own clean-all dialog only trims
+ * what it chooses, so it is never treated as a full clean.
  */
 function cachePlan(apps, keep) {
   const kept = new Set(keep);
@@ -155,7 +155,7 @@ function cachePlan(apps, keep) {
     selected,
     keptCount: apps.length - selected.length,
     bytes: selected.reduce((n, a) => n + a.cache, 0),
-    mode: selected.length === 0 ? 'none' : selected.length === apps.length ? 'all' : 'guided',
+    mode: selected.length === 0 ? 'none' : selected.length === apps.length ? 'all' : 'some',
   };
 }
 /** Spyware and impostor findings, grouped from strongest to weakest evidence; trusted apps are kept but marked. */

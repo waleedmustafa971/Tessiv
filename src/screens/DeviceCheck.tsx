@@ -93,9 +93,6 @@ export default function DeviceCheck() {
   return (
     <Page>
       <View style={{ gap: 4 }}>
-        <Label size={30} weight="500">
-          Device check
-        </Label>
         <Label muted size={13}>
           {result
             ? `Checked ${new Date(result.time).toLocaleString()}`

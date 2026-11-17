@@ -76,9 +76,6 @@ export default function AskTessiv({ route }: NativeStackScreenProps<Routes, 'Ask
   if (status && !status.availability.available)
     return (
       <Page>
-        <Label size={30} weight="500">
-          Ask Tessiv
-        </Label>
         <EmptyState
           title={status.enabled ? 'The AI analyst is not ready' : 'AI Security Analyst is off'}
           detail={`${status.availability.message} Everything else in Tessiv keeps working without it.`}
@@ -98,10 +95,7 @@ export default function AskTessiv({ route }: NativeStackScreenProps<Routes, 'Ask
         onContentSizeChange={() => asked && scroll.current?.scrollToEnd({ animated: true })}
       >
         <View style={{ gap: 4 }}>
-          <Label size={30} weight="500">
-            Ask Tessiv
-          </Label>
-          <Label muted size={13}>
+          <Label muted size={14}>
             {appName ? `Questions about ${appName}. ` : ''}Answers come only from Tessiv's findings on this phone and its built-in security notes.
           </Label>
         </View>

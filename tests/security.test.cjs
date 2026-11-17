@@ -63,13 +63,13 @@ test('capacity usage rejects missing or inconsistent figures',()=>{
  for(const [t,f] of [[0,0],[100,200],[100,-1],[NaN,1],[100,undefined]])assert.equal(usage(t,f),null);
 });
 
-test('cache plan uses the all-apps dialog only when nothing is kept',()=>{
+test('cache plan covers exactly the apps that are not kept',()=>{
  const {cachePlan,parseKeep,serializeKeep}=require('../src/core/security.cjs');
  const apps=[{packageName:'a.one',cache:100},{packageName:'b.two',cache:50},{packageName:'c.three',cache:25}];
  assert.deepEqual(parseKeep(''),[]);assert.deepEqual(parseKeep('b.two, a.one,b.two,'),['b.two','a.one']);
  assert.equal(serializeKeep(['b.two','a.one','b.two']),'a.one,b.two');
  const all=cachePlan(apps,[]);assert.equal(all.mode,'all');assert.equal(all.bytes,175);assert.equal(all.keptCount,0);
- const some=cachePlan(apps,['a.one']);assert.equal(some.mode,'guided');assert.equal(some.bytes,75);assert.deepEqual(some.selected.map(a=>a.packageName),['b.two','c.three']);
+ const some=cachePlan(apps,['a.one']);assert.equal(some.mode,'some');assert.equal(some.bytes,75);assert.deepEqual(some.selected.map(a=>a.packageName),['b.two','c.three']);
  assert.equal(cachePlan(apps,apps.map(a=>a.packageName)).mode,'none');
  assert.equal(cachePlan(apps,['not.listed']).mode,'all');
 });

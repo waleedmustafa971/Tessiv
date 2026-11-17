@@ -176,6 +176,11 @@ export type CacheClearResult = {
 };
 export type AutoCleanStatus = {
   enabled: boolean;
+  /** Android has the cleaner service bound right now. It can be enabled in Settings and still not connected. */
+  connected?: boolean;
+  state?: 'ready' | 'off' | 'stalled';
+  /** The clean is done and the freed amount is being measured. */
+  measuring?: boolean;
   running: boolean;
   index?: number;
   total?: number;

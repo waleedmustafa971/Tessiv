@@ -111,7 +111,7 @@ export default function Home() {
       <Surface style={{ padding: 22, gap: 18, alignItems: 'center' }}>
         <StatusRing parts={board.areas.map((a) => tone(a.state))} size={176}>
           <Icon name="shield" size={30} color={board.attention ? colors.warning : colors.accent} />
-          <Label size={18} weight="500" style={{ textAlign: 'center', marginTop: 6 }}>
+          <Label size={17} weight="600" style={{ textAlign: 'center', marginTop: 6, lineHeight: 22 }}>
             {board.headline}
           </Label>
         </StatusRing>
@@ -125,10 +125,10 @@ export default function Home() {
               accessibilityRole="button"
               accessibilityLabel={`${a.title}: ${a.words}`}
               onPress={() => open(a.id)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, minHeight: 44 }}
             >
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: a.state === 'unknown' ? colors.secondary : tone(a.state) }} />
-              <Label size={14} style={{ flex: 1 }}>
+              <Label size={15} weight="500" style={{ flex: 1 }}>
                 {a.title}
               </Label>
               <Label size={13} style={{ color: a.state === 'danger' ? colors.danger : a.state === 'warning' ? colors.warning : colors.secondary }}>

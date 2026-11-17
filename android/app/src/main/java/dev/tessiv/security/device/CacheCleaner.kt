@@ -16,8 +16,9 @@ import org.json.JSONObject
 
 /**
  * Measures app caches with StorageStatsManager (needs Usage access). Since Android 6 an app cannot delete other
- * apps' caches directly; on Android 11+ the supported way is Android's own "clear all app cache" dialog, which
- * Android only lets apps with All files access open. Tessiv never automates taps through an accessibility service.
+ * apps' caches directly. Android 11+ offers its own "clear all app cache" dialog to apps with All files access, but
+ * it only trims what Android chooses (observed on HyperOS / Android 16: 0.5 GB of 7.9 GB). Clearing an app's whole
+ * cache is done by the optional accessibility service in cleaner/AutoClean.
  */
 class CacheCleaner(private val context: Context) {
     private val stats = context.getSystemService(StorageStatsManager::class.java)
@@ -47,7 +48,8 @@ class CacheCleaner(private val context: Context) {
             pool.invokeAll(apps.map { app -> java.util.concurrent.Callable { try { app to stats.queryStatsForPackage(app.storageUuid, app.packageName, user).cacheBytes } catch (_: Exception) { app to -1L } } }).map { it.get() }
         } finally { pool.shutdown() }
         val unreadable = results.count { it.second < 0 }
-        val rows = results.filter { it.second > 0 }.toMutableList()
+        // Tessiv's own cache holds the AI model's compiled kernels, which take over a minute to rebuild, so it is not offered.
+        val rows = results.filter { it.second > 0 && it.first.packageName != context.packageName }.toMutableList()
         rows.sortByDescending { it.second }
         val list = JSONArray()
         rows.take(100).forEach { (app, bytes) ->

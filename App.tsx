@@ -55,7 +55,7 @@ function TabScreens() {
           borderTopColor: colors.divider,
           elevation: 0,
         },
-        tabBarLabelStyle: { fontSize: 10 },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '500' },
         tabBarIcon: ({ color }) => (
           <Icon name={route.name} size={21} color={color} />
         ),

@@ -18,6 +18,7 @@ import {
   EmptyState,
   Label,
   Page,
+  ScreenTitle,
   SectionHeader,
   SecurityAlert,
   SettingsRow,
@@ -129,9 +130,7 @@ export default function Network() {
 
   return (
     <Page>
-      <Label size={32} weight="500">
-        Network
-      </Label>
+      <ScreenTitle title="Internet" detail="See what your apps connect to, and block what you choose." />
       <Surface style={{ padding: 24, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View

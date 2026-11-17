@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -17,6 +18,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path, Polyline, Rect, Line, Circle } from 'react-native-svg';
+import NativeSecurity from '../../specs/NativeSecurity';
 import { useSecurity } from '../state/SecurityProvider';
 import type { SecurityEvent } from '../models';
 
@@ -152,6 +154,12 @@ export function Icon({
         </>
       ) : name === 'restart' ? (
         <Path {...p} d="M20 12A8 8 0 1 1 17.7 6.3 M20 4V9H15" />
+      ) : name === 'info' ? (
+        <>
+          <Circle {...p} cx="12" cy="12" r="9" />
+          <Line {...p} x1="12" y1="11" x2="12" y2="16" />
+          <Line {...p} x1="12" y1="7.5" x2="12" y2="8" />
+        </>
       ) : name === 'check' ? (
         <Polyline {...p} points="5,12 10,17 19,7" />
       ) : name === 'alert' ? (
@@ -166,17 +174,22 @@ export function Icon({
     </Svg>
   );
 }
+/** Plain names for the areas an entry can belong to, matching the History filters. */
+const CATEGORY_WORDS: Record<string, string> = { network: 'Internet', applications: 'Apps', privacy: 'Privacy', system: 'Phone' };
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export function Button({
   title,
   onPress,
   secondary = false,
   disabled = false,
+  small = false,
 }: {
   title: string;
   onPress: () => void;
   secondary?: boolean;
   disabled?: boolean;
+  /** A shorter button for actions that sit beside other content. */
+  small?: boolean;
 }) {
   const { colors, reduced } = useSecurity();
   const scale = useSharedValue(1);
@@ -201,11 +214,13 @@ export function Button({
           backgroundColor: secondary ? colors.surface : colors.accent,
           borderColor: colors.divider,
           borderWidth: secondary ? 1 : 0,
-          padding: 16,
-          minHeight: 52,
-          borderRadius: 10,
+          paddingVertical: small ? 9 : 15,
+          paddingHorizontal: small ? 14 : 18,
+          minHeight: small ? 40 : 54,
+          borderRadius: small ? 12 : 16,
           alignItems: 'center',
-          opacity: disabled ? 0.5 : 1,
+          justifyContent: 'center',
+          opacity: disabled ? 0.45 : 1,
         },
         anim,
       ]}
@@ -217,8 +232,9 @@ export function Button({
             : colors.accent === '#256B56'
               ? '#FFFFFF'
               : '#111213',
-          fontSize: 15,
-          fontWeight: '500',
+          fontSize: small ? 14 : 16,
+          fontWeight: '600',
+          textAlign: 'center',
         }}
       >
         {title}
@@ -230,7 +246,7 @@ export function Page({ children }: { children: React.ReactNode }) {
   const { colors } = useSecurity();
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 24, paddingBottom: 40, gap: 24 }}
+      contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 20 }}
       keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: colors.background }}
     >
@@ -246,12 +262,27 @@ export function SectionHeader({
   detail?: string;
 }) {
   return (
-    <View style={{ gap: 4 }}>
-      <Label size={18} weight="500">
+    <View style={{ gap: 2, marginTop: 4 }}>
+      <Label size={18} weight="600">
         {title}
       </Label>
       {detail ? (
         <Label muted size={13}>
+          {detail}
+        </Label>
+      ) : null}
+    </View>
+  );
+}
+/** The one large title at the top of a tab. Screens opened from a tab get their title from the header instead. */
+export function ScreenTitle({ title, detail }: { title: string; detail?: string }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <Label size={28} weight="600" style={{ lineHeight: 34 }}>
+        {title}
+      </Label>
+      {detail ? (
+        <Label muted size={14}>
           {detail}
         </Label>
       ) : null}
@@ -273,7 +304,7 @@ export function Surface({
           backgroundColor: colors.surface,
           borderColor: colors.divider,
           borderWidth: 1,
-          borderRadius: 10,
+          borderRadius: 18,
           overflow: 'hidden',
         },
         style,
@@ -471,17 +502,89 @@ export function Chip({
       accessibilityState={{ selected }}
       onPress={onPress}
       style={{
-        paddingVertical: 9,
-        paddingHorizontal: 12,
+        paddingVertical: 8,
+        paddingHorizontal: 14,
         minHeight: 40,
         justifyContent: 'center',
         borderWidth: 1,
         borderColor: selected ? colors.accent : colors.divider,
-        borderRadius: 8,
+        backgroundColor: selected ? colors.accentSoft : colors.surface,
+        borderRadius: 20,
       }}
     >
-      <Label size={13}>{label}</Label>
+      <Label size={13} weight={selected ? '600' : '400'} style={{ color: selected ? colors.accent : colors.text }}>
+        {label}
+      </Label>
     </Pressable>
+  );
+}
+/** One line of chips that scrolls sideways, so a long set of choices never pushes the content down the page. */
+export function ChipRow({ children, inset = 20 }: { children: React.ReactNode; inset?: number }) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={{ marginHorizontal: -inset, flexGrow: 0 }}
+      contentContainerStyle={{ paddingHorizontal: inset, gap: 8 }}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+/** A thin bar showing how far a running job has got. */
+export function ProgressBar({ percent }: { percent: number }) {
+  const { colors } = useSecurity();
+  return (
+    <View accessibilityRole="progressbar" style={{ height: 8, borderRadius: 4, backgroundColor: colors.divider, overflow: 'hidden' }}>
+      <View style={{ width: `${Math.max(2, Math.min(100, percent))}%`, height: 8, borderRadius: 4, backgroundColor: colors.accent }} />
+    </View>
+  );
+}
+const iconCache = new Map<string, string | null>();
+/** The app's real launcher icon, loaded once per app; shows the first letter until it arrives or if it can't be read. */
+export function AppIcon({ packageName, name, size = 40 }: { packageName: string; name: string; size?: number }) {
+  const { colors } = useSecurity();
+  const [uri, setUri] = useState<string | null>(iconCache.get(packageName) ?? null);
+  useEffect(() => {
+    let live = true;
+    const known = iconCache.get(packageName);
+    if (known !== undefined) {
+      setUri(known);
+      return;
+    }
+    setUri(null);
+    const load = NativeSecurity.appIcon as ((pkg: string) => Promise<string>) | undefined;
+    if (!load) return;
+    load(packageName)
+      .then((value) => {
+        const icon = typeof value === 'string' && value.startsWith('data:image') ? value : null;
+        iconCache.set(packageName, icon);
+        if (live) setUri(icon);
+      })
+      .catch(() => {
+        iconCache.set(packageName, null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [packageName]);
+  if (uri) return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 4 }} />;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 4,
+        backgroundColor: colors.accentSoft,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Label size={size * 0.42} weight="600" style={{ color: colors.accent, lineHeight: size * 0.56 }}>
+        {name.slice(0, 1).toUpperCase()}
+      </Label>
+    </View>
   );
 }
 export function EmptyState({
@@ -534,23 +637,33 @@ export function SecurityAlert({
 }: {
   title: string;
   detail: string;
-  tone?: 'neutral' | 'warning' | 'danger';
+  tone?: 'neutral' | 'warning' | 'danger' | 'good';
 }) {
   const { colors } = useSecurity();
+  const ink = tone === 'danger' ? colors.danger : tone === 'warning' ? colors.warning : tone === 'good' ? colors.accent : colors.secondary;
+  const fill = tone === 'danger' ? colors.dangerSoft : tone === 'warning' ? colors.warningSoft : tone === 'good' ? colors.accentSoft : colors.surface;
   return (
     <View
-      accessibilityRole={tone === 'neutral' ? 'text' : 'alert'}
+      accessibilityRole={tone === 'neutral' || tone === 'good' ? 'text' : 'alert'}
       style={{
+        flexDirection: 'row',
+        gap: 12,
         padding: 16,
-        borderLeftWidth: 3,
-        borderLeftColor: tone === 'neutral' ? colors.divider : tone === 'danger' ? colors.danger : colors.warning,
-        gap: 6,
+        borderRadius: 16,
+        backgroundColor: fill,
+        borderWidth: tone === 'neutral' ? 1 : 0,
+        borderColor: colors.divider,
       }}
     >
-      <Label weight="500">{title}</Label>
-      <Label muted size={13}>
-        {detail}
-      </Label>
+      <View style={{ paddingTop: 1 }}>
+        <Icon name={tone === 'good' ? 'check' : tone === 'neutral' ? 'info' : 'alert'} size={20} color={ink} />
+      </View>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Label weight="600">{title}</Label>
+        <Label muted size={13}>
+          {detail}
+        </Label>
+      </View>
     </View>
   );
 }
@@ -631,7 +744,7 @@ export function ActivityTimeline({
       <View style={{ flex: 1, gap: 4 }}>
         <Label weight="500">{event.title}</Label>
         <Label muted size={12}>
-          {new Date(event.time).toLocaleString()} · {event.category}
+          {new Date(event.time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · {CATEGORY_WORDS[event.category] ?? event.category}
         </Label>
         <Label muted size={13} style={{ marginTop: 3 }}>
           {event.detail}
@@ -666,22 +779,10 @@ export function AppSecurityRow({
         { borderBottomColor: colors.divider, paddingHorizontal: 0 },
       ]}
     >
-      <View
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: 8,
-          borderWidth: 1,
-          borderColor: colors.divider,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Label size={18}>{name.slice(0, 1).toUpperCase()}</Label>
-      </View>
-      <View style={{ flex: 1, gap: 3 }}>
+      <AppIcon packageName={packageName} name={name} size={44} />
+      <View style={{ flex: 1, gap: 2 }}>
         <Label weight="500">{name}</Label>
-        <Label muted size={11}>
+        <Label muted size={11} style={{ lineHeight: 15 }}>
           {packageName}
         </Label>
         <RiskIndicator count={count} trusted={trusted} informational={informational} />
@@ -732,16 +833,20 @@ export function ConfirmationSheet({
             backgroundColor: colors.surface,
             padding: 24,
             paddingBottom: 36,
-            borderTopLeftRadius: 18,
-            borderTopRightRadius: 18,
-            maxHeight: '85%',
-            gap: 16,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            maxHeight: '88%',
+            gap: 12,
           }}
         >
-          <Label size={24} weight="500">
-            {title}
-          </Label>
-          <Label muted>{detail}</Label>
+          <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: colors.divider, marginTop: -8, marginBottom: 4 }} />
+          {/* Long explanations scroll, so the buttons are always reachable on small screens. */}
+          <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12 }}>
+            <Label size={22} weight="600">
+              {title}
+            </Label>
+            <Label muted>{detail}</Label>
+          </ScrollView>
           {children}
           <Button
             title={busy ? 'Working…' : confirmTitle}
@@ -813,7 +918,7 @@ export function Gauge({
   value,
   percent,
   tone = 'normal',
-  size = 74,
+  size = 64,
 }: {
   label: string;
   value: string;
@@ -828,7 +933,7 @@ export function Gauge({
   const fill = tone === 'danger' ? colors.danger : tone === 'warning' ? colors.warning : colors.accent;
   const shown = percent === null ? 0 : Math.max(0, Math.min(100, percent));
   return (
-    <View accessible accessibilityLabel={`${label}: ${value}`} style={{ alignItems: 'center', gap: 6, flex: 1 }}>
+    <View accessible accessibilityLabel={`${label}: ${value}`} style={{ alignItems: 'center', gap: 6, flex: 1, paddingHorizontal: 4 }}>
       <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
         <Svg width={size} height={size} style={{ position: 'absolute' }}>
           <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.divider} strokeWidth={stroke} fill="none" />
@@ -846,7 +951,7 @@ export function Gauge({
             />
           ) : null}
         </Svg>
-        <Label size={13} weight="500">
+        <Label size={value.length > 5 ? 10 : 13} weight="600">
           {value}
         </Label>
       </View>
@@ -880,19 +985,29 @@ export function Tile({
       style={{
         flexBasis: '47%',
         flexGrow: 1,
-        minHeight: 104,
-        padding: 14,
-        gap: 8,
-        borderRadius: 12,
+        minHeight: 132,
+        padding: 16,
+        gap: 6,
+        borderRadius: 18,
         borderWidth: 1,
         borderColor: tone && tone !== 'good' ? accent : colors.divider,
         backgroundColor: colors.surface,
       }}
     >
-      <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>
-        <Icon name={icon} size={20} color={accent} />
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 12,
+          marginBottom: 4,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: tone === 'danger' ? colors.dangerSoft : tone === 'warning' ? colors.warningSoft : colors.accentSoft,
+        }}
+      >
+        <Icon name={icon} size={21} color={accent} />
       </View>
-      <Label weight="500" size={14}>
+      <Label weight="600" size={15}>
         {title}
       </Label>
       {note ? (

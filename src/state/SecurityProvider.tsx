@@ -20,6 +20,9 @@ const light = {
   divider: '#E8E8E6',
   warning: '#936A28',
   danger: '#AC4545',
+  accentSoft: '#E4EFEA',
+  warningSoft: '#F6EEDD',
+  dangerSoft: '#F8E8E8',
 };
 const dark = {
   background: '#111213',
@@ -30,6 +33,9 @@ const dark = {
   divider: '#303235',
   warning: '#C5A16A',
   danger: '#D88787',
+  accentSoft: '#1E2F28',
+  warningSoft: '#302819',
+  dangerSoft: '#341F1F',
 };
 type Value = {
   data: Snapshot;

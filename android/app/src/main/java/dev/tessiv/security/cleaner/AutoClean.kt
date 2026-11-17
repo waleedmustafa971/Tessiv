@@ -36,11 +36,15 @@ object AutoClean {
         var index = 0; var cleaned = 0; var skipped = 0; var freed = 0L
         var itemStarted = 0L; var before: Long? = null
         var clickedAt = 0L; var confirmedAt = 0L; var waitUntil = 0L; var confirms = 0; var finishing = false
+        /** Cache size of each app just before it was cleared, for the final measurement. */
+        val cleared = LinkedHashMap<String, Long>()
     }
 
     @Volatile private var session: Session? = null
     @Volatile var service: CacheCleanerService? = null
     @Volatile private var last: JSONObject? = null
+    /** The queue size while the final measurement of a finished clean is still running, otherwise 0. */
+    @Volatile private var settling = 0
     private val worker = Executors.newSingleThreadExecutor()
     private const val ITEM_TIMEOUT = 12_000L
 
@@ -53,8 +57,15 @@ object AutoClean {
         return service != null || setting.orEmpty().split(':').any { it.equals(component, ignoreCase = true) || it.startsWith(context.packageName + "/") }
     }
 
+    /**
+     * "ready" when Android has the service bound, "off" when the user has not turned it on, and "stalled" when it is
+     * turned on in Settings but Android is not running it. HyperOS leaves it stalled after killing Tessiv in the
+     * background; Android only binds it again once the user turns it off and on.
+     */
+    fun state(context: Context): String = when { service != null -> "ready"; enabled(context) -> "stalled"; else -> "off" }
+
     @Synchronized fun start(context: Context, items: List<Item>): String {
-        if (!enabled(context) || service == null) return "needs_accessibility"
+        when (state(context)) { "off" -> return "needs_accessibility"; "stalled" -> return "needs_restart" }
         if (items.isEmpty()) return "nothing"
         if (session != null) return "running"
         last = null
@@ -71,9 +82,12 @@ object AutoClean {
 
     fun status(context: Context): JSONObject {
         val s = session
-        val base = JSONObject().put("enabled", enabled(context)).put("running", s != null)
+        val base = JSONObject().put("enabled", enabled(context)).put("connected", service != null).put("state", state(context)).put("running", s != null)
         if (s != null) return base.put("index", s.index).put("total", s.queue.size).put("current", s.queue.getOrNull(s.index)?.label ?: JSONObject.NULL)
             .put("cleaned", s.cleaned).put("skipped", s.skipped).put("freed", s.freed)
+        // Still "running" until the freed amount has been measured, so the app never shows an early, too-small figure.
+        val measuring = settling
+        if (measuring > 0) return base.put("running", true).put("measuring", true).put("index", measuring).put("total", measuring).put("current", JSONObject.NULL)
         return base.put("last", last ?: JSONObject.NULL)
     }
 
@@ -103,7 +117,7 @@ object AutoClean {
             if (cleaned) Thread.sleep(800)
             val after = CacheCleaner(context).appCache(item.packageName)
             val freed = if (s.before != null && after != null) (s.before!! - after).coerceAtLeast(0) else 0
-            if (cleaned) { s.cleaned++; s.freed += freed } else s.skipped++
+            if (cleaned) { s.cleaned++; s.freed += freed; s.before?.let { s.cleared[item.packageName] = it } } else s.skipped++
             Log.i("TessivAutoClean", "app ${s.index + 1}/${s.queue.size}: ${if (cleaned) "cleared" else "skipped"}, measured freed=$freed")
             s.index++
             s.finishing = false
@@ -112,16 +126,42 @@ object AutoClean {
     }
 
     private fun finish(context: Context, s: Session, stopped: Boolean) {
-        synchronized(this) { if (session !== s) return; session = null }
-        last = JSONObject().put("cleaned", s.cleaned).put("skipped", s.skipped).put("freed", s.freed).put("total", s.queue.size).put("stopped", stopped).put("time", System.currentTimeMillis())
-        try {
-            SecurityDatabase.get(context).event("system", "neutral", if (stopped) "Automatic cache clean stopped" else "Automatic cache clean finished",
-                "${Formatter.formatFileSize(context, s.freed)} measured as freed from ${s.cleaned} app${if (s.cleaned == 1) "" else "s"}; ${s.skipped} skipped. App data was not cleared.")
-        } catch (_: Exception) {}
+        synchronized(this) { if (session !== s) return; session = null; settling = s.queue.size }
+        worker.execute {
+            val freed = try { settle(context, s) } catch (_: Exception) { s.freed }
+            last = JSONObject().put("cleaned", s.cleaned).put("skipped", s.skipped).put("freed", freed).put("total", s.queue.size).put("stopped", stopped).put("time", System.currentTimeMillis())
+            settling = 0
+            try {
+                SecurityDatabase.get(context).event("system", "neutral", if (stopped) "Automatic cache clean stopped" else "Automatic cache clean finished",
+                    "${Formatter.formatFileSize(context, freed)} measured as freed from ${s.cleaned} app${if (s.cleaned == 1) "" else "s"}; ${s.skipped} skipped. App data was not cleared.")
+            } catch (_: Exception) {}
+        }
         Handler(Looper.getMainLooper()).post {
             service?.hideProgress()
             try { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } catch (_: Exception) {}
         }
+    }
+
+    /**
+     * Measures every cleared app once more after the whole run. Android queues cache deletions one after another
+     * (seen on HyperOS: three apps were only deleted 3 to 10 s after their dialog was confirmed, behind a 1.8 GB
+     * deletion), so the reading taken during the run under-counts. Apps that still read as unchanged are measured
+     * again for up to about 12 s; whatever has not shrunk by then is reported as not freed.
+     */
+    private fun settle(context: Context, s: Session): Long {
+        if (s.cleared.isEmpty()) return 0
+        val cleaner = CacheCleaner(context)
+        val after = HashMap<String, Long>()
+        var pending = s.cleared.filterValues { it > 0 }.keys
+        for (round in 0 until 8) {
+            Thread.sleep(1500)
+            pending.forEach { pkg -> cleaner.appCache(pkg)?.let { after[pkg] = it } }
+            pending = pending.filter { pkg -> (after[pkg] ?: Long.MAX_VALUE) >= s.cleared.getValue(pkg) }.toSet()
+            if (pending.isEmpty()) break
+        }
+        val freed = s.cleared.entries.sumOf { (pkg, before) -> (before - (after[pkg] ?: before)).coerceAtLeast(0) }
+        Log.i("TessivAutoClean", "final measurement: freed=$freed from ${s.cleared.size} apps (during run: ${s.freed}); ${pending.size} unchanged")
+        return freed
     }
 
     /** One evaluation of the active window, called repeatedly by the service while a clean runs. */

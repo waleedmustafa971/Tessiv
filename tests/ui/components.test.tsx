@@ -101,7 +101,7 @@ describe('real UI components with test-only native fixtures', () => {
       tree!.unmount();
     });
   });
-  test('cache cleaner shows measured total and explains All files access before cleaning', async () => {
+  test("cache cleaner cleans app by app and keeps Android's partial quick clean as an explained fallback", async () => {
     let tree: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
@@ -111,9 +111,16 @@ describe('real UI components with test-only native fixtures', () => {
       );
     });
     expect(JSON.stringify(tree!.toJSON())).toContain('1.5 GB');
-    const clean = tree!.root.findAllByType(Button).find((b) => b.props.title === 'Clean all 1.5 GB')!;
+    // The main button never uses Android's clean-all dialog, which only trims part of the cache.
+    const clean = tree!.root.findAllByType(Button).find((b) => /^Clean \d+ apps? · /.test(b.props.title))!;
     await act(async () => {
       clean.props.onPress();
+    });
+    expect(NativeSecurity.autoClean).toHaveBeenCalled();
+    expect(NativeSecurity.clearAppCache).not.toHaveBeenCalled();
+    const quick = tree!.root.findAllByType(Button).find((b) => b.props.title === "Use Android's quick clean (frees only part)")!;
+    await act(async () => {
+      quick.props.onPress();
     });
     expect(NativeSecurity.clearAppCache).toHaveBeenCalledTimes(1);
     const open = tree!.root.findAllByType(Button).find((b) => b.props.title === 'Open settings')!;
@@ -125,7 +132,7 @@ describe('real UI components with test-only native fixtures', () => {
       tree!.unmount();
     });
   });
-  test('cache selection switches between one-tap, guided and nothing to clean', async () => {
+  test('cache selection decides which apps are cleaned, and a stalled cleaner gets its own instructions', async () => {
     (NativeSecurity.cacheScan as jest.Mock).mockImplementationOnce(async () =>
       JSON.stringify({
         usageAccess: true, canClean: true, allFilesAccess: true, available: true, time: 1, total: 3072,
@@ -145,29 +152,42 @@ describe('real UI components with test-only native fixtures', () => {
       );
     });
     const titles = () => tree!.root.findAllByType(Button).map((b) => b.props.title);
-    expect(titles()).toContain('Clean all 3.0 KB');
+    expect(titles()).toContain('Clean 2 apps · 3.0 KB');
     const big = tree!.root.findAll((n) => n.props.accessibilityRole === 'checkbox' && n.props.accessibilityLabel?.startsWith('Big'))[0];
     await act(async () => {
       big.props.onPress();
     });
     expect(NativeSecurity.setSetting).toHaveBeenCalledWith('cacheKeep', 'big.app');
-    expect(titles()).toContain('Clean 1 selected · 1.0 KB');
+    expect(titles()).toContain('Clean 1 app · 1.0 KB');
     await act(async () => {
-      tree!.root.findAllByType(Button).find((b) => b.props.title === 'Clean 1 selected · 1.0 KB')!.props.onPress();
+      tree!.root.findAllByType(Button).find((b) => b.props.title === 'Clean 1 app · 1.0 KB')!.props.onPress();
     });
     expect(NativeSecurity.autoClean).toHaveBeenCalledWith(JSON.stringify(['small.app']));
     // Accessibility is off in the fixture, so the explanation appears before anything is cleaned.
     expect(titles()).toContain('Open Accessibility settings');
     expect(titles()).toContain('Clean one by one myself instead');
+    expect(JSON.stringify(tree!.toJSON())).toContain('Turn on automatic cleaning');
+    await act(async () => {
+      tree!.root.findAllByType(Button).find((b) => b.props.title === 'Cancel')!.props.onPress();
+    });
+    // Turned on in Settings but not run by Android: asking the user to "turn it on" would send them in circles.
+    (NativeSecurity.autoClean as jest.Mock).mockImplementationOnce(async () => JSON.stringify({ result: 'needs_restart' }));
+    await act(async () => {
+      tree!.root.findAllByType(Button).find((b) => b.props.title === 'Clean 1 app · 1.0 KB')!.props.onPress();
+    });
+    expect(JSON.stringify(tree!.toJSON())).toContain('Turn the cleaner off and on again');
+    await act(async () => {
+      tree!.root.findAllByType(Button).find((b) => b.props.title === 'Cancel')!.props.onPress();
+    });
     const none = tree!.root.findAllByType(Button).find((b) => b.props.title === 'Select none')!;
     await act(async () => {
       none.props.onPress();
     });
-    expect(tree!.root.findAllByType(Button).find((b) => b.props.title === 'Select apps to clean')!.props.disabled).toBe(true);
+    expect(tree!.root.findAllByType(Button).find((b) => b.props.title === 'Choose apps to clean')!.props.disabled).toBe(true);
     await act(async () => {
       tree!.root.findAllByType(Button).find((b) => b.props.title === 'Select all')!.props.onPress();
     });
-    expect(titles()).toContain('Clean all 3.0 KB');
+    expect(titles()).toContain('Clean 2 apps · 3.0 KB');
     await act(async () => {
       tree!.unmount();
     });

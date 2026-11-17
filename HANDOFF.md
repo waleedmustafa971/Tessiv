@@ -2,7 +2,9 @@
 
 Updated: 2026-10-08, Asia/Dubai. Read this first, then `AGENTS.md`, `ROADMAP.md`, and the latest entries in `PROGRESS.md`. Historical failures in the progress log are not necessarily current blockers.
 
-## Current state (2026-10-16) - supersedes older sections below
+## Current state (2026-11-17) - supersedes older sections below
+
+- 0.5.1 (local build, installed on the Android 16 test phone, not published to the website): the cache cleaner cleans app by app, detects the HyperOS "enabled but not running" accessibility state, and measures freed space after the run; UI clean-up. See the newest PROGRESS.md entry, including what is still unverified.
 
 - 0.5.0: plain-language wording throughout (the DNS monitor is "Website watch" in the UI; code names are unchanged), a visual Home dashboard, and the Zero-click protection checklist. The indicator builder now takes three pinned commits (Echap, MVT, Amnesty).
 

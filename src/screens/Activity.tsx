@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type {
   NativeStackNavigationProp,
@@ -9,7 +9,10 @@ import type { Routes } from '../models';
 import {
   ActivityTimeline,
   Button,
+  Chip,
+  ChipRow,
   EmptyState,
+  ScreenTitle,
   Label,
   Page,
   Surface,
@@ -27,7 +30,7 @@ export default function Activity() {
       style={{
         flex: 1,
         backgroundColor: colors.background,
-        paddingHorizontal: 24,
+        paddingHorizontal: 20,
       }}
     >
       <FlatList
@@ -35,22 +38,19 @@ export default function Activity() {
         keyExtractor={(e) => e.id}
         contentContainerStyle={{ paddingBottom: 32 }}
         ListHeaderComponent={
-          <View style={{ gap: 16, paddingTop: 24 }}>
-            <Label size={32} weight="500">
-              Activity
-            </Label>
-            <Label muted>What Tessiv noticed and did, kept only on your phone.</Label>
+          <View style={{ gap: 14, paddingTop: 20 }}>
+            <ScreenTitle title="History" detail="What Tessiv noticed and did, kept only on your phone." />
             {data.settings.aiEnabled === 'true' ? (
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <View style={{ flex: 1 }}>
-                  <Button secondary title="Summarize today" onPress={() => nav.navigate('AskTessiv', { task: 'summary', days: 1 })} />
+                  <Button secondary small title="Summarize today" onPress={() => nav.navigate('AskTessiv', { task: 'summary', days: 1 })} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Button secondary title="Summarize week" onPress={() => nav.navigate('AskTessiv', { task: 'summary', days: 7 })} />
+                  <Button secondary small title="Summarize week" onPress={() => nav.navigate('AskTessiv', { task: 'summary', days: 7 })} />
                 </View>
               </View>
             ) : null}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <ChipRow>
               {[
                 'all',
                 'critical',
@@ -60,22 +60,14 @@ export default function Activity() {
                 'privacy',
                 'system',
               ].map((f) => (
-                <Pressable
+                <Chip
                   key={f}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: f === filter }}
+                  label={({ all: 'All', critical: 'Urgent', warning: 'Worth a look', network: 'Internet', applications: 'Apps', privacy: 'Privacy', system: 'Phone' } as Record<string, string>)[f]}
+                  selected={f === filter}
                   onPress={() => setFilter(f)}
-                  style={{
-                    padding: 8,
-                    borderWidth: 1,
-                    borderColor: f === filter ? colors.accent : colors.divider,
-                    borderRadius: 6,
-                  }}
-                >
-                  <Label size={12}>{({ all: 'All', critical: 'Urgent', warning: 'Worth a look', network: 'Internet', applications: 'Apps', privacy: 'Privacy', system: 'Phone' } as Record<string, string>)[f]}</Label>
-                </Pressable>
+                />
               ))}
-            </View>
+            </ChipRow>
             <Label muted size={12}>
               Shows the 500 most recent entries. Choose how long to keep them in
               Settings.
@@ -107,7 +99,7 @@ export function EventDetails({
     <Page>
       {e ? (
         <>
-          <Label size={28} weight="500">
+          <Label size={24} weight="600" style={{ lineHeight: 30 }}>
             {e.title}
           </Label>
           <Label muted>{e.detail}</Label>

@@ -531,3 +531,25 @@ The user asked for an app non-technical people can understand, a more visual das
   - `downloads/tessiv-0.5.0-pilot-arm64.apk` (94,364,955 bytes) is served as an attachment, and a full download matched SHA-256 `6e3322688433b8fb873a19487d51670592f591366dd729e0fd8808f32b35dfef`, the same build tested on the Android 10 phone;
   - `.env.local`, `.vercel/project.json` and the old 0.3.0 APK URL return 404.
   - At 390 px the new sections fit without overflow.
+
+## 0.5.1: cache cleaner that actually cleans, UI clean-up - 2026-11-17
+
+Tested on the Xiaomi 24117RN76G (Android 16, HyperOS, Tessiv 0.5.0 then 0.5.1) over USB.
+
+- **Why the cleaner "didn't clean":** two separate causes, both found on the phone.
+  - "Clean all" used Android's own clear-cache dialog. It opens now, but Android only trims what it chooses: 7.9 GB found, 477 MB freed (`df` agreed: about 0.5 GB). The button looked like it did nothing.
+  - Choosing apps used the accessibility cleaner, but `dumpsys accessibility` listed it under **Crashed services**: still on in Settings, not bound. HyperOS leaves it like this after killing Tessiv in the background. Tessiv's "turn it on" sheet couldn't help, because it was already on. Turning it off and on again bound it, and a clean of YouTube freed 815 MB.
+- **Fixes:**
+  - `AutoClean.state()` returns `ready`, `off` or `stalled`. `start()` returns `needs_restart` when stalled, and `autoCleanStatus` reports `connected` and `state`. The screen shows separate instructions for "turn it on" and "turn it off and on again", plus a banner when the cleaner has stalled. After the user comes back from Settings, the screen waits up to about 3 s for Android to bind the service.
+  - The main button is now always an app-by-app clean ("Clean N apps · size"). Android's dialog is still offered in the setup sheet as "Android's quick clean (frees only part)", with that limit stated.
+  - Tessiv's own cache (the AI model's compiled GPU kernels) is no longer listed.
+  - Quick taps on several checkboxes used to keep only the last tap, because each tap rebuilt the list from a stale setting. Ticks now update local state first, then save.
+  - **Freed amount:** the per-app reading taken 0.8 s after each clear often reads as unchanged. Android queues the deletions; event logs showed three apps deleted 3 to 10 s after confirming, behind a 1.8 GB deletion. A 5-app run reported only part of the freed space during the run, even though the cache total dropped from 6.5 GB to 1.7 GB. Clean results now stay in a "Measuring what was freed…" state while every cleared app is re-measured, for up to about 12 s. **This final-measurement build is installed, but the phone disconnected before a clean could be run with it, so it is not yet verified on the device.**
+- **UI clean-up:**
+  - Shared components: rounder surfaces; tinted info, warning and success alerts with icons; pill chips that scroll sideways in one row (the Apps tab no longer starts half a screen down); real app icons in the Apps, Privacy and cleaner lists; a progress bar for running cleans.
+  - Confirmation sheets now scroll, so their buttons are always reachable. Buttons have a small size.
+  - Tab titles match the tab names (Apps, Internet, History). Duplicate big titles under a header were removed (Ask Tessiv, AI analyst, Device check).
+  - History entries use plain category names and shorter dates.
+- **Verified:** TypeScript passed; 20 Node, 21 UI and 72 Kotlin JVM tests passed. The standalone arm64 build installed on the phone and was used without Metro: Home, Apps, Privacy, History and the cleaner rendered with real data. A 5-app automatic clean cleared 5 of 5 apps. Event logs confirm every clear was `deleteApplicationCacheFilesAsUser` (cache only), never clear-data. APK: 94,368,379 bytes, SHA-256 `645946296435311780654B1814A655D6BFF05705084F4DD679416059BE857112`, debug-signed. The website download was not changed.
+- **Testing incident:** during screenshots, blind coordinate taps on the cleaner screen started an unintended automatic clean. It cleared the **cache only** (logs confirm) of Chrome, Xiaomi Account, com.dishii.soh and Xiaomi Calendar, and briefly opened Google Authenticator from the launcher. No app data was cleared and nothing else changed. Device testing now uses guarded taps that act only when Tessiv is in front and the target text matches.
+- **Still open:** confirm the final freed measurement on the phone; Autostart guidance is advisory only (no API to check it).

@@ -1,14 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, TextInput, View } from 'react-native';
+import { FlatList, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Routes } from '../models';
 import {
   AppSecurityRow,
   Button,
+  Chip,
+  ChipRow,
   EmptyState,
   Label,
   LoadingState,
+  ScreenTitle,
 } from '../components/ui';
 import { useSecurity } from '../state/SecurityProvider';
 import { reviewCount, appPriority, priorityRank } from '../core/security.cjs';
@@ -47,29 +50,22 @@ export default function Applications() {
     personal: 'My apps', all: 'All apps', review: 'Need a look', high: 'Check soon', informational: 'Good to know',
     trusted: 'Trusted', name: 'A to Z', installed: 'Newest', updated: 'Recently updated', risk: 'Most important first',
   };
+  // Each set of choices is one line that scrolls sideways, so the app list starts near the top of the screen.
   const selector = (
+    title: string,
     values: string[],
     selected: string,
     change: (v: string) => void,
   ) => (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {values.map((v) => (
-        <Pressable
-          key={v}
-          accessibilityRole="button"
-          accessibilityState={{ selected: v === selected }}
-          onPress={() => change(v)}
-          style={{
-            paddingVertical: 8,
-            paddingHorizontal: 12,
-            borderWidth: 1,
-            borderColor: v === selected ? colors.accent : colors.divider,
-            borderRadius: 7,
-          }}
-        >
-          <Label size={12}>{CHIP_WORDS[v] ?? v}</Label>
-        </Pressable>
-      ))}
+    <View style={{ gap: 6 }}>
+      <Label muted size={12} weight="600">
+        {title}
+      </Label>
+      <ChipRow>
+        {values.map((v) => (
+          <Chip key={v} label={CHIP_WORDS[v] ?? v} selected={v === selected} onPress={() => change(v)} />
+        ))}
+      </ChipRow>
     </View>
   );
   return (
@@ -77,7 +73,7 @@ export default function Applications() {
       style={{
         flex: 1,
         backgroundColor: colors.background,
-        paddingHorizontal: 24,
+        paddingHorizontal: 20,
       }}
     >
       <FlatList
@@ -87,11 +83,8 @@ export default function Applications() {
         maxToRenderPerBatch={12}
         contentContainerStyle={{ paddingBottom: 32 }}
         ListHeaderComponent={
-          <View style={{ gap: 16, paddingTop: 24, paddingBottom: 8 }}>
-            <Label size={32} weight="500">
-              Applications
-            </Label>
-            <Label muted>Every app on your phone, and what each one can do.</Label>
+          <View style={{ gap: 14, paddingTop: 20, paddingBottom: 4 }}>
+            <ScreenTitle title="Apps" detail="Every app on your phone, and what each one can do." />
             <TextInput
               accessibilityLabel="Search applications"
               placeholder="Search apps"
@@ -103,22 +96,28 @@ export default function Applications() {
                 backgroundColor: colors.surface,
                 borderWidth: 1,
                 borderColor: colors.divider,
-                padding: 14,
-                borderRadius: 8,
+                paddingVertical: 12,
+                paddingHorizontal: 16,
+                fontSize: 15,
+                borderRadius: 16,
               }}
             />
-            {selector(['personal', 'all', 'review', 'high', 'informational', 'trusted'], filter, setFilter)}
-            {selector(['name', 'installed', 'updated', 'risk'], sort, setSort)}
-            <Button
-              title={scanning ? 'Checking apps…' : 'Check my apps'}
-              disabled={scanning}
-              onPress={() => {
-                void scan();
-              }}
-            />
-            <Label muted size={12}>
-              {apps.length} shown · "can ask for" and "allowed" are kept apart
-            </Label>
+            {selector('SHOW', ['personal', 'all', 'review', 'high', 'informational', 'trusted'], filter, setFilter)}
+            {selector('SORT BY', ['name', 'installed', 'updated', 'risk'], sort, setSort)}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 }}>
+              <Label muted size={13} style={{ flex: 1 }}>
+                {apps.length} app{apps.length === 1 ? '' : 's'}
+              </Label>
+              <Button
+                secondary
+                small
+                title={scanning ? 'Checking…' : 'Check again'}
+                disabled={scanning}
+                onPress={() => {
+                  void scan();
+                }}
+              />
+            </View>
           </View>
         }
         renderItem={({ item }) => (
@@ -140,12 +139,12 @@ export default function Applications() {
             <EmptyState
               title={
                 data.settings.lastScan
-                  ? 'No matching applications'
+                  ? 'No matching apps'
                   : 'Check your apps'
               }
               detail={
                 data.settings.lastScan
-                  ? 'Change the search or filter to see more applications.'
+                  ? 'Change the search or filter to see more apps.'
                   : 'Your apps show here after the first check.'
               }
             />

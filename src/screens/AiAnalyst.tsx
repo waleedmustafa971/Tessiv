@@ -55,10 +55,7 @@ export default function AiAnalyst() {
   return (
     <Page>
       <View style={{ gap: 6 }}>
-        <Label size={30} weight="500">
-          AI Security Analyst
-        </Label>
-        <Label muted size={13}>
+        <Label muted size={14}>
           Optional. Explains Tessiv's findings in plain language using a model that runs entirely on this phone. It never decides what is risky; Tessiv's rules do.
         </Label>
       </View>
